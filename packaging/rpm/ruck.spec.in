@@ -1,7 +1,7 @@
-Name: rock
+Name: ruck
 Version: @version@
 Release: 1
-Summary: OBiBa R server controller
+Summary: OBiBa R server controller, in Rust
 License: GPLv3
 Group: Applications/Engineering
 URL: https://www.obiba.org
@@ -17,21 +17,18 @@ web services.
 cp -a @stage@/. %{buildroot}/
 
 %files
-/usr/share/rock-@version@
-/usr/lib/systemd/system/rock.service
-%config(noreplace) /etc/default/rock
-%attr(750,rock,adm) %config(noreplace) /etc/rock
-%attr(750,rock,adm) %dir /var/lib/rock
-%attr(740,rock,adm) %dir /var/log/rock
+/usr/share/ruck-@version@
+/usr/lib/systemd/system/ruck.service
+%config(noreplace) /etc/default/ruck
+%attr(750,ruck,adm) %config(noreplace) /etc/ruck
+%attr(750,ruck,adm) %dir /var/lib/ruck
+%attr(740,ruck,adm) %dir /var/log/ruck
 
 %pre
 @preinstall@
 
 %post
 @postinstall@
-
-%pretrans
-@pretrans@
 
 %posttrans
 @posttrans@

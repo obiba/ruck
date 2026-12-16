@@ -1,7 +1,7 @@
 # ensure HOME system env variable
 home <- Sys.getenv("HOME")
 if (home == "") {
-    Sys.setenv(HOME="/var/lib/rock")
+    Sys.setenv(HOME="/var/lib/ruck")
     home <- Sys.getenv("HOME")
 }
 # install R libraries in a R version independent directory

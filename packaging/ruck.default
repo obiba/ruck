@@ -1,0 +1,10 @@
+# Defaults for the ruck service, read by ruck.service (EnvironmentFile)
+
+# location of the ruck distribution
+RUCK_DIST=/usr/share/ruck
+
+# ruck home: configuration (conf/) and R working directories; ruck reads ROCK_HOME
+ROCK_HOME=/var/lib/ruck
+
+# arguments to pass to ruck (--key=value overrides application.yml)
+RUCK_ARGS=""

@@ -1271,23 +1271,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rock"
-version = "0.1.0"
-dependencies = [
- "axum",
- "futures-util",
- "jiff",
- "multer",
- "reqwest",
- "rock-core",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
 name = "rock-core"
 version = "0.1.0"
 dependencies = [
@@ -1315,6 +1298,23 @@ name = "rserve"
 version = "0.1.0"
 dependencies = [
  "pwhash",
+]
+
+[[package]]
+name = "ruck"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "jiff",
+ "multer",
+ "reqwest",
+ "rock-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]

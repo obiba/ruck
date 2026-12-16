@@ -1,0 +1,18 @@
+# OBiBa/Ruck systemd service file
+
+[Unit]
+Description=OBiBa Ruck service
+# Wait for network
+After=network-online.target
+
+[Service]
+WorkingDirectory=/var/lib/ruck
+EnvironmentFile=/etc/default/ruck
+User=ruck
+LimitNOFILE=16384
+StandardOutput=append:/var/log/ruck/stdout.log
+StandardError=append:/var/log/ruck/stderr.log
+ExecStart=/usr/share/ruck/bin/start.sh
+
+[Install]
+WantedBy=multi-user.target

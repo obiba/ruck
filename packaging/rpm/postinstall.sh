@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install RServe via R
 # prepare R packages install location (not managed by RPM)
-mkdir -p /var/lib/rock/R/library
+mkdir -p /var/lib/ruck/R/library
 # Rserve package
 Rscript -e ".libPaths(.Library.site) ; if (!suppressWarnings(require(Rserve, quietly = TRUE))) { install.packages('Rserve', repos = 'https://www.rforge.net/') }"
 # utility packages
@@ -13,14 +13,9 @@ Rscript -e ".libPaths(.Library.site) ; if (!suppressWarnings(require(sqldf, quie
 Rscript -e ".libPaths(.Library.site) ; if (!suppressWarnings(require(haven, quietly = TRUE))) { install.packages('haven', repos = 'https://cloud.r-project.org/') }"
 Rscript -e ".libPaths(.Library.site) ; if (!suppressWarnings(require(labelled, quietly = TRUE))) { install.packages('labelled', repos = 'https://cloud.r-project.org/') }"
 
-chown -R rock:rock /var/lib/rock/R
-chmod -R 750 /var/lib/rock/R
-# make symlink
-if [ ! -e /var/lib/rock/logs ]; then
-  mkdir -p /var/log/rock
-  ln -s /var/log/rock /var/lib/rock/logs
-fi
-if [ ! -e /var/lib/rock/conf ] ; then
-  ln -s /etc/rock /var/lib/rock/conf
+chown -R ruck:ruck /var/lib/ruck/R
+chmod -R 750 /var/lib/ruck/R
+if [ ! -e /var/lib/ruck/conf ] ; then
+  ln -s /etc/ruck /var/lib/ruck/conf
 fi
 exit 0

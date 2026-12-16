@@ -1,4 +1,4 @@
-getent group rock >/dev/null || groupadd -r rock
-getent passwd rock >/dev/null || \
-	  useradd -r -g rock -d /var/lib/rock -s /sbin/nologin -c "rock service user" rock
+getent group ruck >/dev/null || groupadd -r ruck
+getent passwd ruck >/dev/null || \
+	  useradd -r -g ruck -d /var/lib/ruck -s /sbin/nologin -c "ruck service user" ruck
 exit 0

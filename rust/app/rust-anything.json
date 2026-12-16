@@ -1,6 +1,6 @@
 {
   "schema": "rust-anything/front-door@1",
-  "name": "rock",
+  "name": "ruck",
   "commands": [],
   "units": [
     {

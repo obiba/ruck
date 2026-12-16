@@ -8,7 +8,7 @@ version ?= $(shell sed -n 's/^version = "\(.*\)"/\1/p' ../crates/ruck/Cargo.toml
 arch ?= $(shell dpkg --print-architecture 2>/dev/null || echo amd64)
 target = $(CURDIR)/target
 stage = $(target)/stage
-binary = ../target/release/ruck
+binary ?= ../target/release/ruck
 
 all: deb rpm
 

@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '*'
+
+permissions:
+  contents: read
+
+jobs:
+  create:
+    runs-on: ubuntu-24.04
+    permissions:
+      # creates the GitHub release
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check the tag is the version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/ruck/Cargo.toml | head -1)
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME is not the version of crates/ruck/Cargo.toml ($version)"
+            exit 1
+          fi
+
+      - name: Create GitHub release
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The binary, deb and rpm of each architecture, built natively. Linked against glibc 2.28
+  # (cargo-zigbuild), they run on Debian 10+, Ubuntu 20.04+, RHEL 8+ and the rocker/r-ver images.
+  build:
+    needs: create
+    permissions:
+      # uploads the release assets
+      contents: write
+
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+            rpm_arch: x86_64
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            rpm_arch: aarch64
+            target: aarch64-unknown-linux-gnu
+
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+
+      - name: Install cargo-zigbuild
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-zigbuild@0.25.0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm
+
+      # The build paths are remapped so the binary holds none.
+      - name: Build
+        run: |
+          export RUSTFLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=. --remap-path-prefix=$HOME=~"
+          cargo zigbuild --release --locked -p ruck --target ${{ matrix.target }}.2.28
+
+      - name: Build packages
+        run: make -C packaging deb rpm version=$GITHUB_REF_NAME binary=../target/${{ matrix.target }}/release/ruck
+
+      - name: Upload to GitHub release
+        run: |
+          cp target/${{ matrix.target }}/release/ruck ruck-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}
+          gh release upload "$GITHUB_REF_NAME" --clobber \
+            ruck-${GITHUB_REF_NAME}-linux-${{ matrix.arch }} \
+            packaging/target/ruck_${GITHUB_REF_NAME}_${{ matrix.arch }}.deb \
+            packaging/target/${{ matrix.rpm_arch }}/ruck-${GITHUB_REF_NAME}-1.${{ matrix.rpm_arch }}.rpm
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload RPM and DEB packages to Artifactory
+        run: |
+          version=${GITHUB_REF_NAME}
+          curl -fsS -u "${ARTIFACTORY_USER}:${ARTIFACTORY_PWD}" -XPUT https://obiba.jfrog.io/artifactory/rpm-local/ \
+            -T packaging/target/${{ matrix.rpm_arch }}/ruck-${version}-1.${{ matrix.rpm_arch }}.rpm
+          curl -fsS -u "${ARTIFACTORY_USER}:${ARTIFACTORY_PWD}" -XPUT \
+            "https://obiba.jfrog.io/artifactory/debian-local/pool/ruck_${version}_${{ matrix.arch }}.deb;deb.distribution=all;deb.component=main;deb.architecture=${{ matrix.arch }}" \
+            -T packaging/target/ruck_${version}_${{ matrix.arch }}.deb
+        env:
+          ARTIFACTORY_USER: ${{ secrets.ARTIFACTORY_USER }}
+          ARTIFACTORY_PWD: ${{ secrets.ARTIFACTORY_PWD }}

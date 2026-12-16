@@ -5,6 +5,7 @@ mkdir -p /var/lib/ruck/R/library
 # Rserve package
 Rscript -e ".libPaths(.Library.site) ; if (!suppressWarnings(require(Rserve, quietly = TRUE))) { install.packages('Rserve', repos = 'https://www.rforge.net/') }"
 # utility packages
+Rscript -e ".libPaths(.Library.site) ; if (!suppressWarnings(require(jsonlite, quietly = TRUE))) { install.packages('jsonlite', repos = 'https://cloud.r-project.org/') }"
 Rscript -e ".libPaths(.Library.site) ; if (!suppressWarnings(require(unixtools, quietly = TRUE))) { install.packages('unixtools', repos = 'https://www.rforge.net/') }"
 Rscript -e ".libPaths(.Library.site) ; if (!suppressWarnings(require(remotes, quietly = TRUE))) { install.packages('remotes', repos = 'https://cloud.r-project.org/') }"
 Rscript -e ".libPaths(.Library.site) ; if (!suppressWarnings(require(BiocManager, quietly = TRUE))) { install.packages('BiocManager', repos = 'https://cloud.r-project.org/') }"

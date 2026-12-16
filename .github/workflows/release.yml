@@ -21,9 +21,9 @@ jobs:
 
       - name: Check the tag is the version
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/ruck/Cargo.toml | head -1)
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           if [ "$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::tag $GITHUB_REF_NAME is not the version of crates/ruck/Cargo.toml ($version)"
+            echo "::error::tag $GITHUB_REF_NAME is not the version of Cargo.toml ($version)"
             exit 1
           fi
 

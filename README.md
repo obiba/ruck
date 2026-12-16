@@ -63,13 +63,13 @@ make deb        # target/ruck_<version>_<arch>.deb
 make rpm        # target/<arch>/ruck-<version>-1.<arch>.rpm
 ```
 
-The version comes from `crates/ruck/Cargo.toml` (`make deb version=x.y.z` to override).
+The version is `version` in the root `Cargo.toml` (`[workspace.package]`); `make deb version=x.y.z` overrides it.
 
 ## Release
 
 CI (`.github/workflows/ci.yml`) checks formatting, lints, runs the tests (with R and Rserve) and builds the packages on every push and pull request.
 
-To release, set `version` in `crates/ruck/Cargo.toml`, commit, and push a tag with the same name (`git tag 0.1.0 && git push origin 0.1.0`). The release workflow creates the GitHub release and attaches, for amd64 and arm64, the `ruck-<version>-linux-<arch>` binary, the deb and the rpm, also uploaded to OBiBa's Artifactory (secrets `ARTIFACTORY_USER`, `ARTIFACTORY_PWD`). The binaries are linked against glibc 2.28: they run on Debian 10+, Ubuntu 20.04+ and RHEL 8+.
+To release, set `version` in the root `Cargo.toml` (`[workspace.package]`), commit, and push a tag with the same name (`git tag 0.1.0 && git push origin 0.1.0`). The release workflow creates the GitHub release and attaches, for amd64 and arm64, the `ruck-<version>-linux-<arch>` binary, the deb and the rpm, also uploaded to OBiBa's Artifactory (secrets `ARTIFACTORY_USER`, `ARTIFACTORY_PWD`). The binaries are linked against glibc 2.28: they run on Debian 10+, Ubuntu 20.04+ and RHEL 8+.
 
 ## Repository
 

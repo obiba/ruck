@@ -4,7 +4,7 @@
 # ruck.service run as the ruck user. Nothing is shared with an installed Rock.
 #
 
-version ?= $(shell sed -n 's/^version = "\(.*\)"/\1/p' ../crates/ruck/Cargo.toml | head -1)
+version ?= $(shell sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -1)
 arch ?= $(shell dpkg --print-architecture 2>/dev/null || echo amd64)
 target = $(CURDIR)/target
 stage = $(target)/stage

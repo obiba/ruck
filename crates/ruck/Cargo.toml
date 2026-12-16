@@ -1,6 +1,6 @@
 [package]
 name = "ruck"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
 publish = false
 description = "Ruck, the OBiBa R server controller"

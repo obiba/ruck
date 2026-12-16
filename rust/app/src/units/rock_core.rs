@@ -9,6 +9,7 @@ use axum::response::Response;
 use rock_core::auth::{self, Caller, Decision, ERROR_PAGE_HEADERS, SECURITY_HEADERS};
 use rock_core::{media, rserver, state};
 
+mod packages;
 mod r;
 
 fn respond(
@@ -88,10 +89,22 @@ fn unauthorized(message: &str, headers: &[(&'static str, &'static str)]) -> Resp
         header::WWW_AUTHENTICATE,
         HeaderValue::from_static("Basic realm=\"RockRealm\""),
     );
+    r.extensions_mut().insert(NotConverted);
     r
 }
 
+/// A body no Spring message converter wrote (Rock's 401 entry point, Jetty's error pages):
+/// it never gets the reflected-file-download header.
+#[derive(Clone, Copy)]
+struct NotConverted;
+
 fn forbidden(seen: &Seen) -> Response {
+    let mut r = forbidden_page(seen);
+    r.extensions_mut().insert(NotConverted);
+    r
+}
+
+fn forbidden_page(seen: &Seen) -> Response {
     match auth::forbidden_page(&seen.method, seen.accept.as_deref(), &seen.url) {
         Some((ct, body)) => respond(StatusCode::FORBIDDEN, ERROR_PAGE_HEADERS, Some(ct), body),
         None => respond(
@@ -328,7 +341,32 @@ async fn filter(seen: &Seen) -> Result<Caller, Response> {
 /// `route` is the route as wired (`GET /users/{id}`, or `*`), `params` its path parameters.
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     let seen = Seen::of(&req);
-    let caller = match filter(&seen).await {
+    let mut response = routed(route, params, req, &seen).await;
+    // A body Spring's message converters wrote (JSON, bytes; never Jetty's error pages) gets
+    // its reflected-file-download guard, unless the status is 1xx or 3xx.
+    let status = response.status().as_u16();
+    let converted = response.extensions().get::<NotConverted>().is_none()
+        && response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .is_some_and(|ct| ct.as_bytes().starts_with(b"application/"));
+    if converted && !(status < 200 || (300..400).contains(&status)) && media::rfd_unsafe(&seen.path)
+    {
+        response.headers_mut().insert(
+            header::CONTENT_DISPOSITION,
+            HeaderValue::from_static("inline;filename=f.txt"),
+        );
+    }
+    response
+}
+
+async fn routed(
+    route: &str,
+    params: HashMap<String, String>,
+    req: Request,
+    seen: &Seen,
+) -> Response {
+    let caller = match filter(seen).await {
         Ok(caller) => caller,
         Err(denied) => return denied,
     };
@@ -341,12 +379,15 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         {
             match r::parse_form(ct, body).await {
                 Ok(form) => (Some(form), Body::empty()),
-                Err(()) => return mvc_error(StatusCode::BAD_REQUEST, &[], &caller, &seen),
+                Err(()) => return mvc_error(StatusCode::BAD_REQUEST, &[], &caller, seen),
             }
         }
         _ => (None, body),
     };
-    if let Some(response) = r::handle(route, &params, &seen, &caller, form, body).await {
+    if let Some(response) = packages::handle(route, &params, seen, &caller, form.as_ref()).await {
+        return response;
+    }
+    if let Some(response) = r::handle(route, &params, seen, &caller, form, body).await {
         return response;
     }
     match route {
@@ -365,9 +406,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
                     state().config.node.as_json(),
                 ),
                 Err(media::Negotiation::NotWritable) => {
-                    mvc_error(StatusCode::INTERNAL_SERVER_ERROR, &[], &caller, &seen)
+                    mvc_error(StatusCode::INTERNAL_SERVER_ERROR, &[], &caller, seen)
                 }
-                Err(_) => not_mapped("application/json", &caller, &seen),
+                Err(_) => not_mapped("application/json", &caller, seen),
             }
         }
         // ServiceController.check: 204 when Rserve answers, else 503.
@@ -381,13 +422,13 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
                         "NumberFormatException",
                         Some(message),
                         &caller,
-                        &seen,
+                        seen,
                     );
                 }
             };
             respond(status, SECURITY_HEADERS, None, Body::empty())
         }
-        "GET /rserver" => server_info(blocking(rserver::info).await, &caller, &seen),
+        "GET /rserver" => server_info(blocking(rserver::info).await, &caller, seen),
         "PUT /rserver" => {
             let info = blocking(|| {
                 if !rserver::is_running() {
@@ -396,7 +437,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
                 rserver::info()
             })
             .await;
-            server_info(info, &caller, &seen)
+            server_info(info, &caller, seen)
         }
         "DELETE /rserver" => {
             let info = blocking(|| {
@@ -404,18 +445,18 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
                 rserver::info()
             })
             .await;
-            server_info(info, &caller, &seen)
+            server_info(info, &caller, seen)
         }
         // `produces = text/plain`, `limit` defaults to 1000; each line ends with a newline.
         "GET /rserver/_log" => {
             // The handler sets its Content-Type itself: only the mapping checks `Accept`.
-            if produces(&seen, "text/plain").is_err() {
-                return not_mapped("text/plain", &caller, &seen);
+            if produces(seen, "text/plain").is_err() {
+                return not_mapped("text/plain", &caller, seen);
             }
-            let params = match query_params(&seen) {
+            let params = match query_params(seen) {
                 Ok(params) => params,
                 Err((key, message)) => {
-                    return error_message(400, key, Some(message), &caller, &seen);
+                    return error_message(400, key, Some(message), &caller, seen);
                 }
             };
             let values: Vec<String> = params
@@ -431,7 +472,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
                         "NumberFormatException",
                         Some(message),
                         &caller,
-                        &seen,
+                        seen,
                     );
                 }
             };
@@ -440,13 +481,13 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
                     let body: String = lines.iter().map(|l| format!("{l}\n")).collect();
                     respond(StatusCode::OK, SECURITY_HEADERS, Some("text/plain"), body)
                 }
-                Err(_) => mvc_error(StatusCode::INTERNAL_SERVER_ERROR, &[], &caller, &seen),
+                Err(_) => mvc_error(StatusCode::INTERNAL_SERVER_ERROR, &[], &caller, seen),
             }
         }
         // `produces = application/octet-stream`: R.version serialized.
         "GET /rserver/_version" => {
-            if produces(&seen, "application/octet-stream").is_err() {
-                return not_mapped("application/octet-stream", &caller, &seen);
+            if produces(seen, "application/octet-stream").is_err() {
+                return not_mapped("application/octet-stream", &caller, seen);
             }
             match blocking(rserver::version_raw).await {
                 Ok(bytes) => respond(
@@ -455,9 +496,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
                     Some("application/octet-stream"),
                     bytes,
                 ),
-                Err(e) => r_error(&e, &caller, &seen),
+                Err(e) => r_error(&e, &caller, seen),
             }
         }
-        _ => mvc_error(StatusCode::NOT_FOUND, &[], &caller, &seen),
+        _ => mvc_error(StatusCode::NOT_FOUND, &[], &caller, seen),
     }
 }

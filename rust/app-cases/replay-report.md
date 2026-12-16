@@ -2,7 +2,7 @@
 
 Build: `rust/run-original.sh '{port}'`
 
-Passed: 321/321
+Passed: 390/390
 
 Fallback rate: not reported by this build
 

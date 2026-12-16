@@ -22,7 +22,8 @@ node:
 # R executable path, required to launch Rserver
 r:
   exec: /usr/bin/R
-  repos: https://cloud.r-project.org
+  # a local repository made by rock-home.sh, so package installs are recorded offline
+  repos: file:///tmp/ruck-rock/repo
   # R session timeout in minutes (<0 is no timeout)
   sessionTimeout: 240
 

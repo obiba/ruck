@@ -1,0 +1,24 @@
+recorded_path = "/rserver/packages?name=%C3%A9%25%3F%23%7B%7D%22%5E%60%7C%3C%3E%5B%5D%3B%3A%40%26%3D%2B%24%2C-_.%21%7E*%27%28%29&manager=x"
+[request]
+method = "POST"
+path = "/rserver/packages?name=%C3%A9%25%3F%23%7B%7D%22%5E%60%7C%3C%3E%5B%5D%3B%3A%40%26%3D%2B%24%2C-_.%21%7E*%27%28%29&manager=x"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 201
+literal = ["header location"]
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+expires = "0"
+location = "http://[..]/rserver/package/%C3%A9%25%3F%23%7B%7D%22%5E%60%7C%3C%3E%5B%5D;:@&=+$,-_.!~*'()"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 201

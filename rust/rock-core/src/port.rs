@@ -25,8 +25,17 @@ impl Default for Node {
 impl Node {
     /// NodeProperties.asJSON: hand-formatted, no escaping, exactly as Rock writes it.
     pub fn as_json(&self) -> String {
+        self.json("id")
+    }
+
+    /// OpalRegistry.asOpalAppJSON: the same, with the id as `name`.
+    pub fn as_opal_app_json(&self) -> String {
+        self.json("name")
+    }
+
+    fn json(&self, id_key: &str) -> String {
         let mut body = format!(
-            "\"id\": \"{}\", \"type\": \"{}\", \"cluster\": \"{}\"",
+            "\"{id_key}\": \"{}\", \"type\": \"{}\", \"cluster\": \"{}\"",
             self.id, self.kind, self.cluster
         );
         if self.tags.is_empty() {
@@ -50,6 +59,14 @@ mod tests {
         assert_eq!(
             Node::default().as_json(),
             r#"{ "id": "rserver", "type": "rock", "cluster": "default","tags": [] }"#
+        );
+    }
+
+    #[test]
+    fn opal_app_json() {
+        assert_eq!(
+            Node::default().as_opal_app_json(),
+            r#"{ "name": "rserver", "type": "rock", "cluster": "default","tags": [] }"#
         );
     }
 

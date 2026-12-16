@@ -114,7 +114,8 @@ pub struct System {
 pub struct RPackage {
     pub name: String,
     #[serde(flatten)]
-    pub fields: indexmap::IndexMap<String, String>,
+    /// NA values are `null`.
+    pub fields: indexmap::IndexMap<String, Option<String>>,
 }
 
 #[cfg(test)]

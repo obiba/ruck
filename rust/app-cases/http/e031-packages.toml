@@ -1,0 +1,24 @@
+recorded_path = "/rserver/packages?name=notapkg"
+[request]
+method = "POST"
+path = "/rserver/packages?name=notapkg"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 201
+literal = ["header location"]
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+expires = "0"
+location = "http://[..]/rserver/package/notapkg"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 201

@@ -155,6 +155,87 @@ pub fn double_to_string(d: f64) -> String {
 }
 
 /// `String.hashCode`.
+/// String.trim: characters up to U+0020.
+pub fn trim(s: &str) -> &str {
+    s.trim_matches(|c: char| c <= ' ')
+}
+
+/// String.equalsIgnoreCase: same length in UTF-16 units, each pair equal after
+/// Character.toUpperCase, or after toLowerCase of that (`gıthub` equals `github`).
+pub fn equals_ignore_case(a: &str, b: &str) -> bool {
+    let one = |c: char, mut m: Box<dyn Iterator<Item = char>>| match (m.next(), m.next()) {
+        (Some(x), None) => x,
+        _ => c,
+    };
+    let upper = |c: char| one(c, Box::new(c.to_uppercase()));
+    let lower = |c: char| one(c, Box::new(c.to_lowercase()));
+    a.encode_utf16().count() == b.encode_utf16().count()
+        && a.chars()
+            .zip(b.chars())
+            .all(|(x, y)| x == y || upper(x) == upper(y) || lower(upper(x)) == lower(upper(y)))
+}
+
+/// java.net.URI's server authority host: `[IPv6]`, a dotted quad, or a hostname whose labels
+/// are alphanumeric with inner `-` (a trailing `.` allowed) and whose last label, when there
+/// are several, starts with a letter.
+pub fn uri_host_ok(host: &str) -> bool {
+    if let Some(v6) = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
+        return v6.parse::<std::net::Ipv6Addr>().is_ok();
+    }
+    if host.parse::<std::net::Ipv4Addr>().is_ok() {
+        return true;
+    }
+    let name = host.strip_suffix('.').unwrap_or(host);
+    let labels: Vec<&str> = name.split('.').collect();
+    let label_ok = |l: &str| {
+        let b = l.as_bytes();
+        !b.is_empty()
+            && b[0].is_ascii_alphanumeric()
+            && b[b.len() - 1].is_ascii_alphanumeric()
+            && b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'-')
+    };
+    labels.iter().all(|l| label_ok(l))
+        && (labels.len() == 1 || labels[labels.len() - 1].as_bytes()[0].is_ascii_alphabetic())
+}
+
+/// A path through java.net.URI's multi-argument constructor, then toASCIIString: the
+/// constructor escapes (UTF-8) what a path cannot hold, ISO controls and space characters;
+/// toASCIIString then NFC-normalizes and escapes the other non-ASCII characters.
+pub fn uri_path(path: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
+    let escape = |c: char, out: &mut String| {
+        for b in c.to_string().bytes() {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    };
+    let mut quoted = String::new();
+    for c in path.chars() {
+        let space = matches!(
+            c.general_category(),
+            GeneralCategory::SpaceSeparator
+                | GeneralCategory::LineSeparator
+                | GeneralCategory::ParagraphSeparator
+        );
+        if c.is_ascii_alphanumeric() || "-_.!~*'();:@&=+$,/".contains(c) {
+            quoted.push(c);
+        } else if c.is_ascii() || c.is_control() || space {
+            escape(c, &mut quoted);
+        } else {
+            quoted.push(c);
+        }
+    }
+    let mut out = String::new();
+    for c in quoted.nfc() {
+        if c.is_ascii() {
+            out.push(c);
+        } else {
+            escape(c, &mut out);
+        }
+    }
+    out
+}
+
 pub fn string_hash(s: &str) -> i32 {
     s.encode_utf16()
         .fold(0i32, |h, u| h.wrapping_mul(31).wrapping_add(u as i32))
@@ -749,5 +830,84 @@ mod mkdirs_tests {
                 v
             })
             .collect()
+    }
+
+    #[test]
+    fn uri_paths_as_java() {
+        // jshell: new URI("http", null, "h", 8085, "/" + p, null, null).toASCIIString()
+        for (raw, quoted) in [
+            ("a b", "a%20b"),
+            (
+                "é%?#{}\"^`|<>[];:@&=+$,-_.!~*'()",
+                "%C3%A9%25%3F%23%7B%7D%22%5E%60%7C%3C%3E%5B%5D;:@&=+$,-_.!~*'()",
+            ),
+            ("x/y", "x/y"),
+            (
+                "\u{1}\u{7f}\u{a0}\u{2000}\u{1F600}",
+                "%01%7F%C2%A0%E2%80%80%F0%9F%98%80",
+            ),
+            ("e\u{301}\u{212B}", "%C3%A9%C3%85"),
+            ("\u{2000}\u{301}x", "%E2%80%80%CC%81x"),
+            ("\u{85}a", "%C2%85a"),
+        ] {
+            assert_eq!(super::uri_path(raw), quoted, "{raw:?}");
+        }
+    }
+
+    #[test]
+    fn uri_hosts_as_java() {
+        // jshell: new URI("http", null, h, 8085, "/x", null, null)
+        let ok = [
+            "1abc",
+            "a.",
+            "localhost",
+            "1.2.3.4",
+            "xn--b",
+            "[::1]",
+            "A-b.C",
+            "a.b.",
+        ];
+        let bad = [
+            "rock_1",
+            "a..b",
+            "a.1b",
+            "-a",
+            "a-",
+            "1.2.3.4.5",
+            "999.1.1.1",
+            "a.b-.c",
+            "[zz]",
+            "é.com",
+            "",
+            ".a",
+            "1.2.3",
+            "a b",
+            "[::1",
+            "a.123",
+        ];
+        for h in ok {
+            assert!(super::uri_host_ok(h), "{h}");
+        }
+        for h in bad {
+            assert!(!super::uri_host_ok(h), "{h}");
+        }
+    }
+
+    #[test]
+    fn equals_ignore_case_as_java() {
+        use super::equals_ignore_case;
+        // jshell: "gıthub".equalsIgnoreCase("github") etc.
+        for (a, b, eq) in [
+            ("gıthub", "github", true),
+            ("GitHub", "github", true),
+            ("CRAN", "cran", true),
+            ("ﬀ", "ff", false),
+            ("ß", "SS", false),
+            ("\u{212A}", "k", true),
+            ("bıoc", "BIOC", true),
+            ("cran ", "cran", false),
+        ] {
+            assert_eq!(equals_ignore_case(a, b), eq, "{a} {b}");
+        }
     }
 }

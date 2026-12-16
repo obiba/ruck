@@ -4,6 +4,7 @@ pub mod java;
 pub mod media;
 pub mod mime;
 pub mod models;
+pub mod packages;
 pub mod port;
 pub mod rserver;
 pub mod sessions;

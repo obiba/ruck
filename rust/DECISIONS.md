@@ -43,7 +43,7 @@ Decision: Run the Rust build beside the Java Rock with `app shadow` on real traf
 Status: accepted (2026-12-16)
 Context: The installed Rock service owns port 8085 and its Rserve port.
 Decision: Record the source build (`../rock/target/rock-*-dist`) via `rust/run-original.sh`: fresh temp `ROCK_HOME`, Rserve on a free port, HTTP port from the recorder. Destructive package routes (install/remove) are not recorded against the system R library.
-Consequences: The recorded Rock runs with `HOME=/tmp/ruck-rock` (Rock's Rprofile.R uses `$HOME/R/library`), seeded with copies of jsonlite and dsBase only, so cases do not depend on the real user library and package install/remove can be recorded safely (still open in MAP.md).
+Consequences: The recorded Rock runs with `HOME=/tmp/ruck-rock` (Rock's Rprofile.R uses `$HOME/R/library`), seeded with copies of jsonlite and dsBase only, so cases do not depend on the real user library and package install/remove can be recorded safely. Wave 5: the test config's `r.repos` is a local repository `/tmp/ruck-rock/repo` with one package, `ruckpkg` (built by `rock-home.sh` and removed from the library at each start), so installs and updates are recorded offline.
 
 ## ADR-010: application.yml overrides the built-in defaults
 Status: accepted (2026-12-16)

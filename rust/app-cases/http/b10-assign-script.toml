@@ -1,4 +1,4 @@
-recorded_path = "/r/session/963b4a8e-5cc0-4ca0-b062-0ce1d14a769d/_assign?s=x"
+recorded_path = "/r/session/d523a59e-0d17-4811-8002-1eb0fc14d1f1/_assign?s=x"
 [request]
 method = "POST"
 path = "/r/session/{{sid}}/_assign?s=x"

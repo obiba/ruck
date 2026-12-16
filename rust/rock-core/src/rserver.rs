@@ -26,8 +26,8 @@ pub enum ROpError {
     Runtime(String),
     /// REvaluationRuntimeException (a try-error): 400 with an ErrorMessage.
     Evaluation(String),
-    /// NoSuchElementException (no result, or not a raw one): 404 with an ErrorMessage.
-    NoSuchElement,
+    /// NoSuchElementException (no result, or not a raw one; no such package): 404.
+    NoSuchElement(Option<String>),
     /// IllegalArgumentException (bad base64, bad paths, bad booleans): 400.
     IllegalArgument(String),
     /// RSessionNotFoundException: 404, the id as the message's argument.
@@ -52,7 +52,7 @@ impl ROpError {
             ROpError::NumberFormat(m) => some(400, "NumberFormatException", m),
             ROpError::Runtime(m) => some(500, "RRuntimeException", m),
             ROpError::Evaluation(m) => some(400, "REvaluationRuntimeException", m),
-            ROpError::NoSuchElement => Some((404, "NoSuchElementException", None, vec![])),
+            ROpError::NoSuchElement(m) => Some((404, "NoSuchElementException", m.clone(), vec![])),
             ROpError::IllegalArgument(m) => some(400, "IllegalArgumentException", m),
             ROpError::SessionNotFound(id) => Some((
                 404,
@@ -138,17 +138,12 @@ pub fn eval(c: &mut Connection, script: &str, serialize: bool) -> Result<Option<
 pub fn raw(result: Option<Rexp>) -> Result<Vec<u8>, ROpError> {
     match result.map(|r| r.value) {
         Some(Value::Raw(bytes)) => Ok(bytes),
-        _ => Err(ROpError::NoSuchElement),
+        _ => Err(ROpError::NoSuchElement(None)),
     }
 }
 
 fn home() -> PathBuf {
     crate::state().config.rock_home.clone().unwrap_or_default()
-}
-
-/// String.trim: characters up to U+0020.
-fn java_trim(s: &str) -> &str {
-    s.trim_matches(|c: char| c <= ' ')
 }
 
 /// A text file as Java's FileReader reads it: UTF-8, bad bytes replaced.
@@ -162,7 +157,7 @@ fn read_text(path: impl AsRef<std::path::Path>) -> Option<String> {
 fn conf_entries(text: &str) -> Vec<(String, String)> {
     java_lines(text)
         .into_iter()
-        .map(java_trim)
+        .map(java::trim)
         .filter(|l| !l.starts_with('#'))
         .filter_map(|l| {
             // String.split(" ") drops trailing empty strings.
@@ -172,8 +167,8 @@ fn conf_entries(text: &str) -> Vec<(String, String)> {
             }
             (parts.len() >= 2).then(|| {
                 (
-                    java_trim(parts[0]).to_string(),
-                    java_trim(parts[1]).to_string(),
+                    java::trim(parts[0]).to_string(),
+                    java::trim(parts[1]).to_string(),
                 )
             })
         })

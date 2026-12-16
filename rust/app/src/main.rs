@@ -1,3 +1,4 @@
+mod opal;
 mod original;
 mod units;
 
@@ -32,6 +33,8 @@ async fn main() {
     let listener = listener.tap_io(|tcp| {
         let _ = tcp.set_nodelay(true);
     });
+    // registryCheck starts once the server is up.
+    opal::spawn();
     let serving = axum::serve(listener, app).with_graceful_shutdown(shutdown_signal());
     tokio::select! {
         served = std::future::IntoFuture::into_future(serving) => served.expect("serving"),
@@ -45,4 +48,5 @@ async fn main() {
     tokio::task::spawn_blocking(rock_core::rserver::stop)
         .await
         .expect("stopping Rserve");
+    opal::unregister().await;
 }

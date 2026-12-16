@@ -1,4 +1,4 @@
-recorded_path = "/r/session/2ed37a60-8e1a-49bb-8458-3cd500e669f0/_download?path=f.txt"
+recorded_path = "/r/session/b49678d8-9454-4b4e-99c8-77a752c4e3b0/_download?path=f.txt"
 [request]
 method = "GET"
 path = "/r/session/{{dsid}}/_download?path=f.txt"

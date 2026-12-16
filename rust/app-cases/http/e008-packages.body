@@ -1,0 +1,1 @@
+{"name":"ruckpkg","Description":"A package for the recorded cases.","Title":"Test Package","Maintainer":"Ruck <ruck@example.org>","Author":"Ruck","Package":"ruckpkg","AssignMethods":"ruckAssignDS","Options":"ruck.opt=TRUE","Version":"0.1.0","License":"GPL-3","AggregateMethods":"ruckDS,\nruck2DS=base::sum","Built":"R 4.6.2; ; [..] UTC; unix"}

@@ -137,6 +137,22 @@ pub fn router() -> Router<Original> {
         )
         .route("/rserver/_log", get(route_6).fallback(original::proxy))
         .route("/rserver/_version", get(route_7).fallback(original::proxy))
+        .route(
+            "/rserver/package/{name}",
+            get(route_26).delete(route_27).fallback(original::proxy),
+        )
+        .route(
+            "/rserver/packages",
+            get(route_21)
+                .put(route_22)
+                .post(route_23)
+                .delete(route_24)
+                .fallback(original::proxy),
+        )
+        .route(
+            "/rserver/packages/_datashield",
+            get(route_25).fallback(original::proxy),
+        )
         .fallback(original::proxy)
 }
 
@@ -332,6 +348,65 @@ async fn route_20(State(original): State<Original>, req: Request) -> Response {
     rock_core::handle(
         "GET /r/session/{id}/command/{cmdId}/result",
         path_params("/r/session/{id}/command/{cmdId}/result", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_21(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle("GET /rserver/packages", HashMap::new(), req).await
+}
+
+async fn route_22(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle("PUT /rserver/packages", HashMap::new(), req).await
+}
+
+async fn route_23(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle("POST /rserver/packages", HashMap::new(), req).await
+}
+
+async fn route_24(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle("DELETE /rserver/packages", HashMap::new(), req).await
+}
+
+async fn route_25(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle("GET /rserver/packages/_datashield", HashMap::new(), req).await
+}
+
+async fn route_26(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "GET /rserver/package/{name}",
+        path_params("/rserver/package/{name}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_27(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "DELETE /rserver/package/{name}",
+        path_params("/rserver/package/{name}", req.uri().path()),
         req,
     )
     .await

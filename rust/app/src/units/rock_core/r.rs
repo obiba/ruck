@@ -174,7 +174,7 @@ pub async fn parse_form(content_type: &str, body: Body) -> Result<Form, ()> {
 
 /// The values of request parameter `name`: the query's, then the multipart fields'. Jetty
 /// decodes the query when a handler first reads a parameter.
-fn param(seen: &Seen, form: Option<&Form>, name: &str) -> Result<Vec<String>, ROpError> {
+pub(super) fn param(seen: &Seen, form: Option<&Form>, name: &str) -> Result<Vec<String>, ROpError> {
     let mut values: Vec<String> = query_params(seen)
         .map_err(|(key, m)| ROpError::BadQuery(key, m))?
         .into_iter()
@@ -193,7 +193,7 @@ fn param(seen: &Seen, form: Option<&Form>, name: &str) -> Result<Vec<String>, RO
 }
 
 /// A `String` parameter: several values are comma-joined.
-fn string_param(values: &[String]) -> Option<String> {
+pub(super) fn string_param(values: &[String]) -> Option<String> {
     (!values.is_empty()).then(|| values.join(","))
 }
 
@@ -332,12 +332,22 @@ fn decoder(seen: &Seen) -> Option<Charset> {
 }
 
 /// `ucb.path(path)`: the request's own scheme, host and port (80 is left out).
-fn location(seen: &Seen, path: &str) -> String {
+/// The URL Spring builds from the request; a Host java.net.URI refuses (`rock_1`) throws
+/// an exception no advice maps (500, after the operation ran).
+pub(super) fn location(seen: &Seen, path: &str) -> Result<String, ROpError> {
     let host = seen.host.strip_suffix(":80").unwrap_or(&seen.host);
-    format!("http://{host}{path}")
+    let name = if host.starts_with('[') {
+        host.find(']').map_or(host, |i| &host[..=i])
+    } else {
+        host.rsplit_once(':').map_or(host, |(h, _)| h)
+    };
+    if !java::uri_host_ok(name) {
+        return Err(ROpError::Unhandled);
+    }
+    Ok(format!("http://{host}{path}"))
 }
 
-fn no_content() -> Response {
+pub(super) fn no_content() -> Response {
     respond(
         StatusCode::NO_CONTENT,
         SECURITY_HEADERS,
@@ -346,7 +356,7 @@ fn no_content() -> Response {
     )
 }
 
-fn created(location: String, body: Response) -> Response {
+pub(super) fn created(location: String, body: Response) -> Response {
     let mut r = body;
     // ResponseEntity's headers stay on a refused negotiation; its status does not.
     if r.status() == StatusCode::OK {
@@ -471,7 +481,7 @@ async fn create(seen: &Seen, caller: &Caller) -> Result<Response, ROpError> {
     let s = blocking(move || sessions::create(&subject, admin)).await?;
     let path = format!("/r/session/{}", s.id);
     Ok(created(
-        location(seen, &path),
+        location(seen, &path)?,
         json_body(&s.json(), caller, seen),
     ))
 }
@@ -521,7 +531,7 @@ async fn assign(
         .await;
         let path = format!("/r/session/{}/command/{}", s.id, cmd.id);
         Ok(created(
-            location(seen, &path),
+            location(seen, &path)?,
             json_body(&cmd.json(), caller, seen),
         ))
     } else {
@@ -579,7 +589,7 @@ async fn eval(
         })
         .await;
         let path = format!("/r/session/{}/command/{}", s.id, cmd.id);
-        Ok(created(location(seen, &path), command_json(&cmd)))
+        Ok(created(location(seen, &path)?, command_json(&cmd)))
     } else {
         match blocking(move || s.run(&op)).await? {
             Some(out) => Ok(output(out)),

@@ -1788,3 +1788,66 @@ mod tests {
         (Some("application/*+json;q=0.9, application/vnd.y+json;q=0.9"), &["text/plain", "application/json"], Ok(1)),
     ];
 }
+
+/// Extensions Spring's reflected-file-download check lets through (AbstractMessageConverter-
+/// MethodProcessor.safeExtension: its whitelist, then Jetty's and Spring Boot's MIME mappings,
+/// then Spring's mime.types: audio, image, video, `+xml`). Probed on Rock for every extension of
+/// those tables; any other extension is unsafe.
+const RFD_SAFE: &str = include_str!("rfd-safe-extensions.txt");
+
+/// Whether Spring adds `Content-Disposition: inline;filename=f.txt` to a body written for
+/// `path`: the extension of its last segment, or of that segment's `;` parameters, is unsafe.
+pub fn rfd_unsafe(path: &str) -> bool {
+    let last = &path[path.rfind('/').map_or(0, |i| i + 1)..];
+    let (file, params) = last.split_at(last.find(';').unwrap_or(last.len()));
+    let unsafe_ext = |part: &str| {
+        let part = uri_decode(part);
+        // StringUtils.getFilenameExtension; an empty one is safe.
+        let ext = part
+            .rfind('.')
+            .map_or("", |i| &part[i + 1..])
+            .to_lowercase();
+        !ext.is_empty() && !RFD_SAFE.lines().any(|e| e == ext)
+    };
+    unsafe_ext(file) || unsafe_ext(params)
+}
+
+/// UriUtils.decode (UTF-8): `%XX` escapes only (`+` stays); Jetty already refused bad escapes.
+fn uri_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let (mut out, mut i) = (Vec::with_capacity(b.len()), 0);
+    while i < b.len() {
+        let hex = |at: usize| b.get(at).and_then(|c| (*c as char).to_digit(16));
+        match (b[i], hex(i + 1), hex(i + 2)) {
+            (b'%', Some(h), Some(l)) => {
+                out.push((h * 16 + l) as u8);
+                i += 3;
+            }
+            (c, _, _) => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(test)]
+mod rfd_tests {
+    #[test]
+    fn rfd_as_rock_probed() {
+        for (path, unsafe_) in [
+            ("/rserver/package/data.table", true),
+            ("/rserver/package/jsonlite", false),
+            ("/r/session/x.png", false),
+            ("/r/session/x.PNG", false),
+            ("/r/session/x.html", true),
+            ("/r/session/x%2Eexe", true),
+            ("/r/session/x.", false),
+            ("/r/session/a.b;c.exe", true),
+            ("/r/session/a.json;c", false),
+        ] {
+            assert_eq!(super::rfd_unsafe(path), unsafe_, "{path}");
+        }
+    }
+}

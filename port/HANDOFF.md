@@ -1,0 +1,9 @@
+# Handoff
+State (2026-12-16): the port is complete and lifted: `crates/ruck` is a pure Rust server (no Java fallback). The repository is a Cargo workspace (`crates/ruck`, `crates/ruck-core`, `crates/rserve`, ADR-023); `port/` holds the port's records and the regression suite, with `port/` as rust-anything's repository root (its cases must sit in `<root>/rust/app-cases`). Replay 431/431; raw checks 147/147 and 42/42. Obligation families attested by the user (ADR-017 to ADR-022). Packages: `packaging/` (`make deb rpm`: the separate `ruck` service, ADR-016); the Docker image: `../docker-ruck`.
+Lift note: `rust-anything app lift` cannot replay this app (it runs the binary with only `PORT`, Rock needs `ROCK_HOME`), so the lift was done by hand and checked by the replay.
+Rock is needed only by `port/run-original.sh` (recording and replaying the original); `port/run-rust.sh` uses `packaging/conf`.
+Next: install-test the rpm on an RPM-based machine (the deb was tested in an Ubuntu 24.04 container); publish a ruck release, then point docker-ruck's `RUCK_REF` at it.
+Replay the Rust build (from the repository root): `cargo build --release`, then `rust-anything app replay port --build "run-rust.sh {port}"`. Replay the original: `rust-anything app replay port`.
+Raw checks: start `port/run-original.sh P1` and `port/run-rust.sh P2` (and with `RUCK_TEST_CONF` = the test config plus `security: enabled: false` for the second file), then `python3 port/raw-check.py P1 P2 port/raw-requests.txt`.
+Rebuild the original after `../rock` changes: `mvn -Dmaven.test.skip=true install` in `../rock`; refresh `reference/` (a gitignored copy of its source).
+Cases: edit `port/make-inputs.py` → `python3 port/make-inputs.py` → `rust-anything app record port --http --inputs inputs.jsonl`. Both servers read `port/test-conf/application.yml`.

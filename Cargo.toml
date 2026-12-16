@@ -1,0 +1,7 @@
+[workspace]
+members = ["crates/ruck", "crates/ruck-core", "crates/rserve"]
+resolver = "3"
+
+[profile.release]
+lto = true
+codegen-units = 1

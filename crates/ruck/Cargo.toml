@@ -1,0 +1,24 @@
+[package]
+name = "ruck"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ruck, the OBiBa R server controller"
+rust-version = "1.97"
+
+[[bin]]
+name = "ruck"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8"
+reqwest = { version = "0.12.4", default-features = false, features = ["rustls-tls-native-roots"] }
+tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "time"] }
+ruck-core = { path = "../ruck-core" }
+serde_json = "1.0.157"
+multer = "3.1.0"
+tempfile = "3.27.0"
+futures-util = "0.3.34"
+tokio-util = { version = "0.7.20", features = ["io"] }
+serde = "1.0.230"
+jiff = "1.1.1"

@@ -52,42 +52,41 @@ Logs go to stderr.
 
 ## Build
 
-Rust 1.97 or later.
+Rust 1.97 or later. The repository is a Cargo workspace.
 
 ```sh
-cargo build --release --manifest-path rust/app/Cargo.toml   # rust/app/target/release/ruck
-ROCK_HOME=/path/to/home rust/app/target/release/ruck        # $ROCK_HOME/conf holds the configuration
+cargo build --release                           # target/release/ruck
+ROCK_HOME=/path/to/home target/release/ruck     # $ROCK_HOME/conf holds the configuration
 
 cd packaging
 make deb        # target/ruck_<version>_<arch>.deb
 make rpm        # target/<arch>/ruck-<version>-1.<arch>.rpm
 ```
 
-The version comes from `rust/app/Cargo.toml` (`make deb version=x.y.z` to override).
+The version comes from `crates/ruck/Cargo.toml` (`make deb version=x.y.z` to override).
 
 ## Repository
 
 | Path | Content |
 |---|---|
-| `rust/app` | the server: HTTP routing, Jetty, Spring Security and Spring MVC behavior at the edge |
-| `rust/rock-core` | the service: configuration, authentication, R server, sessions, commands, packages, Opal registration |
-| `rust/rserve` | Rserve client (QAP1 protocol subset) |
+| `crates/ruck` | the server binary: HTTP routing, and the behavior of Rock's web stack (Jetty, Spring Security, Spring MVC) at the edge |
+| `crates/ruck-core` | the service: configuration, authentication, R server, sessions, commands, packages, Opal registration |
+| `crates/rserve` | Rserve client (QAP1 protocol subset) |
 | `packaging` | deb and rpm |
-| `rust/app-cases` | recorded requests and Rock's answers |
-| `rust/DECISIONS.md` | design decisions |
-| `rust/MAP.md` | the port, and the known differences from Rock |
+| `docs/DECISIONS.md` | design decisions |
+| `port` | the port from Rock: recorded cases, test scripts, notes ([port/MAP.md](port/MAP.md): known differences from Rock) |
 
 ## Tests
 
 ```sh
-cargo test --manifest-path rust/rock-core/Cargo.toml
-cargo test --manifest-path rust/app/Cargo.toml
+cargo test --workspace
 ```
 
-The recorded cases (431 requests, with Rock's answers) are replayed against the Rust build with [rust-anything](https://crates.io/crates/rust-anything):
+The recorded cases (431 requests, with Rock's answers, in `port/rust/app-cases`) are replayed against the build with [rust-anything](https://crates.io/crates/rust-anything):
 
 ```sh
-rust-anything app replay . --build "rust/run-rust.sh {port}"
+cargo build --release
+rust-anything app replay port --build "run-rust.sh {port}"
 ```
 
-`rust/raw-check.py` compares raw HTTP requests on a Rock and a Ruck server. Recording new cases and `rust/run-original.sh` need Rock's build in `../rock`.
+`port/raw-check.py` compares raw HTTP requests on a Rock and a Ruck server. Recording new cases and `port/run-original.sh` need Rock's build in `../rock`; once Rock is gone, `port/` keeps only the regression suite.

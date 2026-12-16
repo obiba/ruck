@@ -4,17 +4,17 @@
 # ruck.service run as the ruck user. Nothing is shared with an installed Rock.
 #
 
-version ?= $(shell sed -n 's/^version = "\(.*\)"/\1/p' ../rust/app/Cargo.toml | head -1)
+version ?= $(shell sed -n 's/^version = "\(.*\)"/\1/p' ../crates/ruck/Cargo.toml | head -1)
 arch ?= $(shell dpkg --print-architecture 2>/dev/null || echo amd64)
 target = $(CURDIR)/target
 stage = $(target)/stage
-binary = ../rust/app/target/release/ruck
+binary = ../target/release/ruck
 
 all: deb rpm
 
 # The home directory is remapped so the binary holds no local paths.
 $(binary):
-	RUSTFLAGS="--remap-path-prefix=$(HOME)=~" cargo build --release --locked --manifest-path ../rust/app/Cargo.toml
+	RUSTFLAGS="--remap-path-prefix=$(HOME)=~" cargo build --release --locked --manifest-path ../Cargo.toml -p ruck
 
 # The installed tree.
 stage: $(binary)

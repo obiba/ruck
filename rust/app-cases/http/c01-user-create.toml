@@ -1,0 +1,28 @@
+recorded_path = "/r/sessions"
+[request]
+method = "POST"
+path = "/r/sessions"
+
+[request.headers]
+Authorization = "Basic dXNlcjpwYXNzd29yZA=="
+
+[response]
+status = 201
+literal = ["body", "header location"]
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+content-type = "application/json"
+expires = "0"
+location = "http://[..]/r/session/[..]"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 201
+
+[flow.capture]
+usid = "/id"

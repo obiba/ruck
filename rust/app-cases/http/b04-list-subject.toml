@@ -1,0 +1,27 @@
+recorded_path = "/r/sessions?subject=administrator"
+[request]
+method = "GET"
+path = "/r/sessions?subject=administrator"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 200
+literal = ["body"]
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 200
+
+[flow.response_refs]
+"/0/id" = "sid"

@@ -1,0 +1,109 @@
+"""Writes rust/inputs.jsonl: the HTTP cases recorded against the original Rock.
+Stateful cases use `flow` (run in name order, session/command ids captured)."""
+import base64, json, pathlib
+
+def auth(u, p="password"):
+    return {"Authorization": "Basic " + base64.b64encode(f"{u}:{p}".encode()).decode()}
+
+ADMIN, MANAGER, USER = auth("administrator"), auth("manager"), auth("user")
+BAD, UNKNOWN = auth("administrator", "wrong"), auth("nobody", "x")
+J, O = {"Accept": "application/json"}, {"Accept": "application/octet-stream"}
+RS = {"Content-Type": "application/x-rscript"}
+out = []
+
+def case(name, method, path, headers=None, body=None, status=None, capture=None, refs=None):
+    c = {"name": name, "method": method, "path": path, "headers": headers or {}}
+    if body is not None: c["body"] = body
+    if status is not None:
+        f = {"expect_status": status}
+        if capture: f["capture"] = capture
+        if refs: f["response_refs"] = refs
+        c["flow"] = f
+    out.append(c)
+
+# --- stateless: service, auth, server info (all flows too, so order is fixed)
+case("a01-root", "GET", "/", status=200)
+case("a02-info", "GET", "/_info", status=200)
+case("a03-check", "GET", "/_check", status=204)
+case("a04-unknown-route", "GET", "/nothing", ADMIN, status=403)
+case("a05-rserver-admin", "GET", "/rserver", ADMIN, status=200)
+case("a06-rserver-manager", "GET", "/rserver", MANAGER, status=200)
+case("a07-rserver-user-forbidden", "GET", "/rserver", USER, status=403)
+case("a08-rserver-noauth", "GET", "/rserver", status=401)
+case("a09-rserver-badpass", "GET", "/rserver", BAD, status=401)
+case("a10-rserver-unknown-user", "GET", "/rserver", UNKNOWN, status=401)
+case("a11-version", "GET", "/rserver/_version", {**ADMIN, **O}, status=200)
+case("a12-log", "GET", "/rserver/_log?limit=5", ADMIN, status=200)
+case("a13-packages-json", "GET", "/rserver/packages", {**ADMIN, **J}, status=200)
+case("a14-packages-raw", "GET", "/rserver/packages", {**ADMIN, **O}, status=200)
+case("a15-package-json", "GET", "/rserver/package/jsonlite", {**ADMIN, **J}, status=200)
+case("a16-package-raw", "GET", "/rserver/package/jsonlite", {**ADMIN, **O}, status=200)
+case("a17-package-missing", "GET", "/rserver/package/notapkg", {**ADMIN, **J}, status=404)
+case("a18-datashield-json", "GET", "/rserver/packages/_datashield", {**ADMIN, **J}, status=200)
+case("a19-wrong-method", "PATCH", "/rserver", ADMIN, status=403)
+case("a20-sessions-empty", "GET", "/r/sessions", ADMIN, status=200)
+case("a21-sessions-user", "GET", "/r/sessions", USER, status=200)
+
+# --- one admin session, through every session route
+S = "/r/session/{{sid}}"
+case("b01-create", "POST", "/r/sessions", ADMIN, status=201, capture={"sid": "/id"})
+case("b02-get", "GET", S, ADMIN, status=200, refs={"/id": "sid"})
+case("b03-list", "GET", "/r/sessions", ADMIN, status=200, refs={"/0/id": "sid"})
+case("b04-list-subject", "GET", "/r/sessions?subject=administrator", ADMIN, status=200, refs={"/0/id": "sid"})
+case("b05-eval-json", "POST", S + "/_eval", {**ADMIN, **RS, **J}, "1+1", status=200)
+case("b06-eval-json-list", "POST", S + "/_eval", {**ADMIN, **RS, **J},
+     "list(a=1L, b='é ü 😀', c=c(TRUE,NA), d=NULL, e=3.14)", status=200)
+case("b07-eval-raw", "POST", S + "/_eval", {**ADMIN, **RS, **O}, "c(1.5, NA, -2)", status=200)
+case("b08-eval-error", "POST", S + "/_eval", {**ADMIN, **RS, **J}, 'stop("boom")', status=400)
+case("b09-eval-syntax", "POST", S + "/_eval", {**ADMIN, **RS, **J}, "1 +", status=500)
+case("b10-assign-script", "POST", S + "/_assign?s=x", {**ADMIN, **RS}, "1:3", status=200)
+case("b11-read-assigned", "POST", S + "/_eval", {**ADMIN, **RS, **J}, "x", status=200)
+case("b12-assign-rdata", "POST", S + "/_assign?s=y",
+     {**ADMIN, "Content-Type": "application/x-rdata"},
+     # serialize(c(a=1), NULL) base64, as rockr sends it
+     "WAoAAAADAAQGAgADBQAAAAAFVVRGLTgAAAIOAAAAAT/wAAAAAAAAAAAEAgAAAAEABAAJAAAABW5hbWVzAAAAEAAAAAEABAAJAAAAAWEAAAD+",
+     status=200)
+case("b13-read-rdata", "POST", S + "/_eval", {**ADMIN, **RS, **J}, "y", status=200)
+case("b14-assign-missing-symbol", "POST", S + "/_assign", {**ADMIN, **RS}, "1", status=403)
+case("b15-eval-async", "POST", S + "/_eval?async=true", {**ADMIN, **RS, **J}, "Sys.sleep(1); 42",
+     status=201, capture={"cid": "/id"}, refs={"/sessionId": "sid"})
+case("b16-command-get", "GET", S + "/command/{{cid}}", ADMIN, status=200, refs={"/id": "cid", "/sessionId": "sid"})
+case("b17-command-result", "GET", S + "/command/{{cid}}/result?wait=true&rm=false", {**ADMIN, **J}, status=200)
+case("b18-commands", "GET", S + "/commands", ADMIN, status=200, refs={"/0/id": "cid"})
+case("b19-command-delete", "DELETE", S + "/command/{{cid}}", ADMIN, status=204)
+case("b20-command-missing", "GET", S + "/command/999", ADMIN, status=404)
+case("b21-upload", "POST", S + "/_upload?path=hello.txt",
+     {**ADMIN, "Content-Type": "multipart/form-data; boundary=XyZ"},
+     '--XyZ\r\nContent-Disposition: form-data; name="file"; filename="hello.txt"\r\n'
+     'Content-Type: text/plain\r\n\r\nhéllo rock\n\r\n--XyZ--\r\n', status=200)
+case("b22-upload-exists", "POST", S + "/_upload?path=hello.txt",
+     {**ADMIN, "Content-Type": "multipart/form-data; boundary=XyZ"},
+     '--XyZ\r\nContent-Disposition: form-data; name="file"; filename="hello.txt"\r\n'
+     'Content-Type: text/plain\r\n\r\nagain\n\r\n--XyZ--\r\n', status=400)
+case("b23-read-upload", "POST", S + "/_eval", {**ADMIN, **RS, **J}, "readLines('hello.txt')", status=200)
+case("b24-download", "GET", S + "/_download?path=hello.txt", ADMIN, status=200)
+case("b25-download-missing", "GET", S + "/_download?path=nope.txt", ADMIN, status=400)
+case("b26-manager-cannot-eval", "POST", S + "/_eval", {**MANAGER, **RS, **J}, "1", status=403)
+case("b27-user-other-session", "GET", S, USER, status=403)
+case("b28-delete", "DELETE", S, ADMIN, status=204)
+case("b29-get-deleted", "GET", S, ADMIN, status=404)
+case("b30-session-unknown", "GET", "/r/session/nope", ADMIN, status=404)
+
+# --- user-owned session
+U = "/r/session/{{usid}}"
+case("c01-user-create", "POST", "/r/sessions", USER, status=201, capture={"usid": "/id"})
+case("c02-user-eval", "POST", U + "/_eval", {**USER, **RS, **J}, "R.version$language", status=200)
+case("c03-user-list", "GET", "/r/sessions", USER, status=200, refs={"/0/id": "usid"})
+case("c04-manager-list", "GET", "/r/sessions", MANAGER, status=200, refs={"/0/id": "usid"})
+case("c05-delete-all", "DELETE", "/r/sessions", ADMIN, status=204)
+case("c06-user-gone", "GET", U, USER, status=404)
+
+# --- server stop/start last: they change the server's state
+case("z01-stop", "DELETE", "/rserver", ADMIN, status=200)
+case("z02-status-stopped", "GET", "/rserver", ADMIN, status=200)
+case("z03-check-stopped", "GET", "/_check", status=503)
+case("z04-start", "PUT", "/rserver", ADMIN, status=200)
+case("z05-status-started", "GET", "/rserver", ADMIN, status=200)
+
+pathlib.Path(__file__).with_name("inputs.jsonl").write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in out))
+print(len(out), "cases")

@@ -1,0 +1,22 @@
+recorded_path = "/r/session/6d234ad7-c645-4e51-9fa0-1888160206f1"
+[request]
+method = "DELETE"
+path = "/r/session/{{sid}}"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 204
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+expires = "0"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 204

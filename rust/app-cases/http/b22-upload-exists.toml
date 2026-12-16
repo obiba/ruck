@@ -1,0 +1,33 @@
+recorded_path = "/r/session/6d234ad7-c645-4e51-9fa0-1888160206f1/_upload?path=hello.txt"
+[request]
+method = "POST"
+path = "/r/session/{{sid}}/_upload?path=hello.txt"
+body = """
+--XyZ\r
+Content-Disposition: form-data; name="file"; filename="hello.txt"\r
+Content-Type: text/plain\r
+\r
+again
+\r
+--XyZ--\r
+"""
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+Content-Type = "multipart/form-data; boundary=XyZ"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 400

@@ -1,0 +1,25 @@
+recorded_path = "/r/session/6d234ad7-c645-4e51-9fa0-1888160206f1/_assign"
+[request]
+method = "POST"
+path = "/r/session/{{sid}}/_assign"
+body = "1"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+Content-Type = "application/x-rscript"
+
+[response]
+status = 403
+literal = ["body"]
+optional_headers = []
+
+[response.headers]
+cache-control = "must-revalidate,no-cache,no-store"
+content-type = "text/html;charset=iso-8859-1"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 403

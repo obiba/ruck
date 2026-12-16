@@ -1,6 +1,6 @@
 # Rock security, password encoding, configuration and error bodies (for the Rust port)
 
-Scope: what Rock (Java, `/home/yannick/projects/rock`) does today, so the axum port can match it.
+Scope: what Rock (Java, `../rock`) does today, so the axum port can match it.
 Rock refs are `path:line` relative to the rock repo. Rock `pom.xml:10-13` sets the parent `spring-boot-starter-parent` **4.2.0**.
 The built dist (`target/rock-2.3.1-dist/.../lib/rock-2.3.1.jar`) bundles spring-security-* **7.2.0**,
 spring-core/web/webmvc **7.1.0**, Jetty **12.1.15** (`spring-boot-jetty`, not Tomcat), jackson-databind **3.1.8**, snakeyaml **2.7**.

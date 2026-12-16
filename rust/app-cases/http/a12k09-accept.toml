@@ -1,0 +1,24 @@
+recorded_path = "/_info"
+[request]
+method = "GET"
+path = "/_info"
+
+[request.headers]
+Accept = "application/json;charset=ISO-8859-1"
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+content-type = "application/json;charset=iso-8859-1"
+expires = "0"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 200

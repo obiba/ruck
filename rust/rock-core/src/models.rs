@@ -79,7 +79,9 @@ pub struct RCommand {
 pub struct RServerInfo {
     pub id: String,
     pub cluster: String,
-    pub version: String,
+    /// `NON_NULL`: absent when R answered NA for its version.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
     pub encoding: String,
     pub tags: Vec<String>,
     pub running: bool,
@@ -97,8 +99,11 @@ pub struct Sessions {
 #[serde(rename_all = "camelCase")]
 pub struct System {
     pub cores: i32,
-    /// Java `Integer`: Rock casts `Runtime.freeMemory()` (a long) to int.
+    /// `asInteger()` of system.info()'s `freeMemory` (KiB).
     pub free_memory: i32,
+    /// Any other system.info() item, as Jackson writes its `asNativeJavaObject()`.
+    #[serde(flatten)]
+    pub extra: indexmap::IndexMap<String, Box<serde_json::value::RawValue>>,
 }
 
 /// RPackage: `name` first, then the DESCRIPTION fields (Rock fills them from a hash map,

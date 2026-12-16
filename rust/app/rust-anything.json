@@ -10,7 +10,13 @@
       "commands": [],
       "routes": [
         "GET /",
-        "GET /_info"
+        "GET /_info",
+        "GET /_check",
+        "GET /rserver",
+        "PUT /rserver",
+        "DELETE /rserver",
+        "GET /rserver/_log",
+        "GET /rserver/_version"
       ],
       "switch": "RUST_ANYTHING_UNIT_ROCK_CORE"
     }

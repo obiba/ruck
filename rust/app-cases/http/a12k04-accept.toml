@@ -1,0 +1,22 @@
+recorded_path = "/rserver"
+[request]
+method = "GET"
+path = "/rserver"
+
+[request.headers]
+Accept = "application/x0, application/x1, application/x2, application/x3, application/x4, application/x5, application/x6, application/x7, application/x8, application/x9, application/x10, application/x11, application/x12, application/x13, application/x14, application/x15, application/x16, application/x17, application/x18, application/x19, application/x20, application/x21, application/x22, application/x23, application/x24, application/x25, application/x26, application/x27, application/x28, application/x29, application/x30, application/x31, application/x32, application/x33, application/x34, application/x35, application/x36, application/x37, application/x38, application/x39, application/x40, application/x41, application/x42, application/x43, application/x44, application/x45, application/x46, application/x47, application/x48, application/x49, application/x50"
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+cache-control = "must-revalidate,no-cache,no-store"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 403

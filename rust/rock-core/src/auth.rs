@@ -359,12 +359,18 @@ fn page_format(accept: Option<&str>) -> Option<PageFormat> {
     let mut types: Vec<(f32, String)> = accept
         .split(',')
         .map(|m| {
-            let mut parts = m.split(';');
-            let t = parts.next().unwrap_or("").trim().to_ascii_lowercase();
-            let q = parts
-                .filter_map(|p| p.trim().strip_prefix("q="))
-                .find_map(|q| q.trim().parse::<f32>().ok())
-                .unwrap_or(1.0);
+            // Jetty's QuotedQualityCSV removes `q` only: a type with another parameter
+            // matches no format.
+            let mut t = String::new();
+            let mut q = 1.0;
+            for (i, p) in m.split(';').enumerate() {
+                let p = p.trim();
+                match p.strip_prefix("q=") {
+                    Some(v) if i > 0 => q = v.trim().parse::<f32>().unwrap_or(1.0),
+                    _ if i == 0 => t = p.to_ascii_lowercase(),
+                    _ => t.push_str(&format!(";{p}")),
+                }
+            }
             (q, t)
         })
         .filter(|(q, _)| *q > 0.0)

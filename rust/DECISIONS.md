@@ -65,3 +65,13 @@ Decision: Startup fails on a plain scalar YAML 1.1 would retype in a text settin
 Status: accepted (2026-12-16)
 Context: No deployment (docker-rock, deb/rpm, Opal's k8s spawner, rock-doc) sets Spring-style variables; Docker writes `ROCK_*` values into application.yml at first run.
 Decision: Read only `ROCK_HOME`, `--key=value` arguments and `${VAR}` / `${VAR:default}` placeholders in application.yml.
+
+## ADR-014: Wave 3 boundary: Rust owns its own Rserve, sessions stay in Java until wave 4
+Status: accepted (2026-12-16)
+Context: The front door runs the Java Rock beside the Rust server; each Rock manages its own Rserve. `/_check`, `/rserver` start/stop and the Rserve log must agree with each other, and `GET /rserver` reports the session counts, which only the Java Rock knows until wave 4.
+Decision: The Rust server starts, probes and stops its own Rserve (port from its own ROCK_HOME's Rserv.conf; `rock-home.sh` gives each test server a free port, never 7311). `/_check`, `GET/PUT/DELETE /rserver`, `/rserver/_log`, `/rserver/_version` move together. Session counts are 0 and stopping does not close the Java sessions until wave 4. The stop/start cases run before the session cases (`a91`…`a97`) so the Rserve log holds only what the Rust server caused.
+
+## ADR-015: Cleaning the R working directory does not follow symbolic links
+Status: proposed (2026-12-16): needs the user's yes, as it changes behaviour
+Context: On stop, Rock deletes the R working directory's contents with a `java.io.File` walk that follows symbolic links to directories, deleting the files they point to outside `work/R`.
+Decision: The Rust port deletes the links themselves, never their targets.

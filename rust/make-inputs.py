@@ -34,6 +34,52 @@ case("a09-rserver-badpass", "GET", "/rserver", BAD, status=401)
 case("a10-rserver-unknown-user", "GET", "/rserver", UNKNOWN, status=401)
 case("a11-version", "GET", "/rserver/_version", {**ADMIN, **O}, status=200)
 case("a12-log", "GET", "/rserver/_log?limit=5", ADMIN, status=200)
+case("a12a-log-default", "GET", "/rserver/_log", ADMIN, status=200)
+case("a12b-log-zero", "GET", "/rserver/_log?limit=0", ADMIN, status=403)
+case("a12c-log-negative", "GET", "/rserver/_log?limit=-1", ADMIN, status=403)
+case("a12d-log-nan", "GET", "/rserver/_log?limit=abc", ADMIN, status=400)
+case("a12e-log-manager", "GET", "/rserver/_log?limit=2", MANAGER, status=200)
+case("a12f-version-json", "GET", "/rserver/_version", {**ADMIN, **J}, status=403)
+case("a12g-version-noaccept", "GET", "/rserver/_version", ADMIN, status=200)
+case("a12h-start-running", "PUT", "/rserver", MANAGER, status=200)
+for i, (path, acc, st) in enumerate([
+        ("/rserver", "text/plain", 403), ("/rserver", "application/*+json", 200), ("/rserver", "application/vnd.x+json", 200),
+        ("/rserver", "application/*", 200), ("/rserver", "text/html, application/json;q=0.5", 200),
+        ("/rserver", "application/json;q=0", 200), ("/rserver/_log?limit=1", "application/json", 403),
+        ("/rserver/_log?limit=1", "text/*", 200), ("/rserver/_version", "*/*", 200), ("/rserver/_version", "application/*", 200),
+        ("/_check", "text/plain", 204), ("/rserver", "application/xml", 403)]):
+    case(f"a12j{i:02d}-accept", "GET", path, {**ADMIN, "Accept": acc}, status=st)
+many = ", ".join(f"application/x{i}" for i in range(51))
+for i, (path, acc, st) in enumerate([
+        ("/rserver", "application", 403), ("/rserver", "*/json", 403), ("/rserver", "application/json;q=2", 403),
+        ("/rserver", "application/json;charset=foo", 403), ("/rserver", many, 403),
+        ("/rserver", "application/json;foo=bar;q=0.5", 200), ("/rserver", "application/vnd.x+json;v=1", 200),
+        ("/rserver", "application/json;charset=UTF-8", 200), ("/rserver", "application/json;charset=ISO-8859-1", 403),
+        ("/_info", "application/json;charset=ISO-8859-1", 200), ("/_info", "application/json;charset=UTF-8", 200),
+        ("/rserver/_log?limit=1", "text/*;q=0.5", 200), ("/rserver/_log?limit=1", "*/*", 200),
+        ("/rserver/_log?limit=1", "text/plain;charset=ISO-8859-1", 200),
+        ("/rserver", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", 200),
+        ("/rserver/_version", "application", 403), ("/_info", "application", 403)]):
+    case(f"a12k{i:02d}-accept", "GET", path, {**ADMIN, "Accept": acc}, status=st)
+LOG = "/rserver/_log?"
+for i, (path, hdr, st) in enumerate([
+        # Error JSON is negotiated too (review wave 3, finding 1).
+        (LOG + "limit=abc", {"Accept": "text/plain"}, 403), (LOG + "limit=abc", {"Accept": "text/*"}, 403),
+        (LOG + "limit=abc", {"Accept": "text/plain, application/json;q=0.1"}, 400),
+        # Repeated values: the first, else all comma-joined (finding 3).
+        (LOG + "limit=&limit=2", {}, 400), (LOG + "limit=&limit=", {}, 400), (LOG + "limit=x&limit=1", {}, 400),
+        (LOG + "limit=0x&limit=1", {}, 400), (LOG + "limit=%20&limit=2", {}, 400), (LOG + "limit=1&limit=x", {}, 200),
+        (LOG + "limit=2&limit=", {}, 200),
+        # Jetty's query decoding (finding 4), Java's array limit (finding 5).
+        (LOG + "x=%zz&limit=2", {}, 400), (LOG + "limit=%zz", {}, 400), (LOG + "limit=%", {}, 400),
+        (LOG + "limit=%u0031", {}, 400), (LOG + "limit=2147483647", {}, 403), ("/rserver?x=%zz", {}, 200),
+        # Accept bytes read as ISO-8859-1 (finding 6).
+        ("/rserver", {"Accept": "application/xml\u00e9"}, 403), ("/_info", {"Accept": "application/json\u00e9"}, 403)]):
+    case(f"a12l{i:02d}-review", "GET", path, {**ADMIN, **hdr}, status=st)
+for i, (q, st) in enumerate([("limit=", 200), ("limit=%203%20", 200), ("limit=%2B2", 200), ("limit=0x2", 200),
+        ("limit=%232", 200), ("limit=99999999999", 400), ("limit=%D9%A3", 200), ("limit=2.0", 400),
+        ("limit=1&limit=2", 200), ("LIMIT=1", 200), ("limit=-0x1", 403), ("limit=0x", 400)]):
+    case(f"a12i{i:02d}-log-limit", "GET", "/rserver/_log?" + q, ADMIN, status=st)
 case("a13-packages-json", "GET", "/rserver/packages", {**ADMIN, **J}, status=200)
 case("a14-packages-raw", "GET", "/rserver/packages", {**ADMIN, **O}, status=200)
 case("a15-package-json", "GET", "/rserver/package/jsonlite", {**ADMIN, **J}, status=200)
@@ -127,11 +173,18 @@ case("c05-delete-all", "DELETE", "/r/sessions", ADMIN, status=204)
 case("c06-user-gone", "GET", U, USER, status=404)
 
 # --- server stop/start last: they change the server's state
-case("z01-stop", "DELETE", "/rserver", ADMIN, status=200)
-case("z02-status-stopped", "GET", "/rserver", ADMIN, status=200)
-case("z03-check-stopped", "GET", "/_check", status=503)
-case("z04-start", "PUT", "/rserver", ADMIN, status=200)
-case("z05-status-started", "GET", "/rserver", ADMIN, status=200)
+case("a91-stop", "DELETE", "/rserver", ADMIN, status=200)
+case("a92-status-stopped", "GET", "/rserver", ADMIN, status=200)
+case("a93-check-stopped", "GET", "/_check", status=503)
+case("a93a-version-stopped", "GET", "/rserver/_version", {**ADMIN, **O}, status=403)
+case("a93a1-version-stopped-noaccept", "GET", "/rserver/_version", ADMIN, status=500)
+case("a93a2-version-stopped-any", "GET", "/rserver/_version", {**ADMIN, "Accept": "*/*"}, status=500)
+case("a93b-log-stopped", "GET", "/rserver/_log?limit=3", ADMIN, status=200)
+case("a93c-stop-again", "DELETE", "/rserver", MANAGER, status=200)
+case("a94-start", "PUT", "/rserver", ADMIN, status=200)
+case("a95-status-started", "GET", "/rserver", ADMIN, status=200)
+case("a96-check-started", "GET", "/_check", status=204)
+case("a97-version-started", "GET", "/rserver/_version", {**ADMIN, **O}, status=200)
 
 pathlib.Path(__file__).with_name("inputs.jsonl").write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in out))
 print(len(out), "cases")

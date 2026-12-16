@@ -7,7 +7,7 @@ use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
 use rock_core::auth::{self, Caller, Decision, ERROR_PAGE_HEADERS, SECURITY_HEADERS};
-use rock_core::state;
+use rock_core::{media, rserver, state};
 
 fn respond(
     status: StatusCode,
@@ -36,6 +36,7 @@ struct Seen {
     path: String,
     authorization: Option<Vec<u8>>,
     accept: Option<String>,
+    query: Option<String>,
     /// The full request URL Jetty prints on its error pages.
     url: String,
 }
@@ -52,10 +53,17 @@ impl Seen {
             method: req.method().to_string(),
             path: req.uri().path().to_string(),
             authorization: h.get(header::AUTHORIZATION).map(|v| v.as_bytes().to_vec()),
-            accept: h
-                .get(header::ACCEPT)
-                .and_then(|v| v.to_str().ok())
-                .map(str::to_string),
+            // Several Accept lines read as one, comma-joined.
+            accept: {
+                // Jetty reads header bytes as ISO-8859-1.
+                let lines: Vec<String> = h
+                    .get_all(header::ACCEPT)
+                    .iter()
+                    .map(|v| v.as_bytes().iter().map(|b| *b as char).collect())
+                    .collect();
+                (!lines.is_empty()).then(|| lines.join(","))
+            },
+            query: req.uri().query().map(str::to_string),
             url: format!("http://{host}{path}"),
         }
     }
@@ -87,24 +95,167 @@ fn forbidden(seen: &Seen) -> Response {
     }
 }
 
-/// Whether `Accept` lets a `produces = "application/json"` handler answer (Spring's
-/// ProducesRequestCondition): no header, `*/*`, `application/*`, `application/json`.
-fn accepts_json(accept: Option<&str>) -> bool {
-    let Some(accept) = accept.filter(|a| !a.trim().is_empty()) else {
-        return true;
+/// Whether a handler mapped with `produces` accepts the request (ProducesRequestCondition).
+fn produces(seen: &Seen, produces: &str) -> Result<(), media::Negotiation> {
+    media::pick_handler(seen.accept.as_deref(), &[produces]).map(drop)
+}
+
+/// The Content-Type as Jetty writes it: the charset value lower-cased.
+fn jetty_content_type(ct: &str) -> String {
+    ct.split(';')
+        .map(|p| match p.split_once('=') {
+            Some((k, v)) if k.trim().eq_ignore_ascii_case("charset") => {
+                format!("{k}={}", v.to_ascii_lowercase())
+            }
+            _ => p.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+/// A refused `produces` mapping: always a 406 listing the handler's type.
+fn not_mapped(supported: &'static str, caller: &Caller, seen: &Seen) -> Response {
+    mvc_error(
+        StatusCode::NOT_ACCEPTABLE,
+        &[("accept", supported)],
+        caller,
+        seen,
+    )
+}
+
+/// A refused negotiation after the handler: 406 (listing the supported types unless the Accept
+/// header did not parse) or, for a charset the converter cannot write, 500.
+fn not_negotiated(
+    e: media::Negotiation,
+    supported: &'static str,
+    caller: &Caller,
+    seen: &Seen,
+) -> Response {
+    match e {
+        media::Negotiation::NotAcceptable => mvc_error(
+            StatusCode::NOT_ACCEPTABLE,
+            &[("accept", supported)],
+            caller,
+            seen,
+        ),
+        media::Negotiation::InvalidAccept => {
+            mvc_error(StatusCode::NOT_ACCEPTABLE, &[], caller, seen)
+        }
+        media::Negotiation::NotWritable => {
+            mvc_error(StatusCode::INTERNAL_SERVER_ERROR, &[], caller, seen)
+        }
+    }
+}
+
+/// Why Jetty refuses a query once a handler reads a parameter: (key, message).
+type QueryError = (&'static str, String);
+
+/// Jetty's query decoding: `+` is a space, `%XX` bytes, UTF-8. A bad escape or bad UTF-8
+/// anywhere fails the whole query.
+fn query_params(seen: &Seen) -> Result<Vec<(String, String)>, QueryError> {
+    let bad_query = || ("IllegalArgumentException", "400: Bad query".to_string());
+    let decode = |part: &str| -> Result<String, QueryError> {
+        let mut bytes = Vec::with_capacity(part.len());
+        let mut it = part.bytes();
+        while let Some(b) = it.next() {
+            bytes.push(match b {
+                b'+' => b' ',
+                b'%' => {
+                    let hex = [it.next(), it.next()];
+                    let [Some(h), Some(l)] = hex else {
+                        return Err(bad_query());
+                    };
+                    let digit = |c: u8| (c as char).to_digit(16);
+                    match (digit(h), digit(l)) {
+                        (Some(h), Some(l)) => (h * 16 + l) as u8,
+                        _ => return Err(bad_query()),
+                    }
+                }
+                b => b,
+            });
+        }
+        // ponytail: Jetty's message here holds an object hash; only status and key match.
+        String::from_utf8(bytes)
+            .map_err(|_| ("Utf8IllegalArgumentException", "400: Bad query".to_string()))
     };
-    accept.split(',').any(|m| {
-        let t = m
-            .split(';')
-            .next()
-            .unwrap_or("")
-            .trim()
-            .to_ascii_lowercase();
-        matches!(
-            t.as_str(),
-            "*/*" | "*" | "application/*" | "application/json" | "application/*+json"
-        )
-    })
+    let Some(query) = seen.query.as_deref() else {
+        return Ok(vec![]);
+    };
+    query
+        .split('&')
+        .filter(|p| !p.is_empty())
+        .map(|p| {
+            let (k, v) = p.split_once('=').unwrap_or((p, ""));
+            Ok((decode(k)?, decode(v)?))
+        })
+        .collect()
+}
+
+/// An `int` request parameter with a default: Spring converts the single value (empty means
+/// the default); several values convert the first, else all of them comma-joined.
+fn int_param(values: &[String], default: i32) -> Result<i32, String> {
+    use rock_core::java::parse_int_param;
+    match values {
+        [] => Ok(default),
+        [v] if v.is_empty() => Ok(default),
+        [v] => parse_int_param(v),
+        [first, ..] => match parse_int_param(first) {
+            Ok(n) if !first.is_empty() => Ok(n),
+            _ => parse_int_param(&values.join(",")),
+        },
+    }
+}
+
+/// An ExceptionErrorMessage from Rock's controller advice: JSON, negotiated like any body;
+/// an `Accept` without JSON sends the request to `/error`.
+fn error_message(
+    status: u16,
+    key: &str,
+    message: Option<String>,
+    caller: &Caller,
+    seen: &Seen,
+) -> Response {
+    let Ok(ct) = media::negotiate(seen.accept.as_deref(), &[], media::Body::Json) else {
+        return mvc_error(StatusCode::INTERNAL_SERVER_ERROR, &[], caller, seen);
+    };
+    let body = serde_json::to_string(&rock_core::models::ErrorMessage::new(
+        status,
+        key,
+        message,
+        vec![],
+    ))
+    .unwrap_or_default();
+    respond(
+        StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+        SECURITY_HEADERS,
+        Some(&jetty_content_type(&ct)),
+        body,
+    )
+}
+
+/// An R operation's failure, through Rock's controller advice.
+fn r_error(e: &rserver::ROpError, caller: &Caller, seen: &Seen) -> Response {
+    let (status, key, message) = e.advice();
+    error_message(status, key, message, caller, seen)
+}
+
+/// Runs blocking R work (sockets, processes, files) off the async workers.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    // INFALLIBLE: the closures do not panic; a panic here is a bug to surface.
+    tokio::task::spawn_blocking(f).await.expect("blocking task")
+}
+
+/// RServerController's JSON answers: RServerInfo, negotiated after the handler ran.
+fn server_info(info: rock_core::models::RServerInfo, caller: &Caller, seen: &Seen) -> Response {
+    match media::negotiate(seen.accept.as_deref(), &[], media::Body::Json) {
+        Ok(ct) => respond(
+            StatusCode::OK,
+            SECURITY_HEADERS,
+            Some(&jetty_content_type(&ct)),
+            serde_json::to_string(&info).unwrap_or_default(),
+        ),
+        Err(e) => not_negotiated(e, "application/json, application/*+json", caller, seen),
+    }
 }
 
 /// A Spring MVC error (406, 404…) is forwarded to `/error`, which the security rules deny:
@@ -158,18 +309,113 @@ pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request)
     };
     match route {
         // ServiceController.home / info: NodeProperties.asJSON, `produces = application/json`.
-        "GET /" | "GET /_info" if !accepts_json(seen.accept.as_deref()) => mvc_error(
-            StatusCode::NOT_ACCEPTABLE,
-            &[("accept", "application/json")],
-            &caller,
-            &seen,
-        ),
-        "GET /" | "GET /_info" => respond(
-            StatusCode::OK,
-            SECURITY_HEADERS,
-            Some("application/json"),
-            state().config.node.as_json(),
-        ),
+        "GET /" | "GET /_info" => {
+            let negotiated = media::negotiate(
+                seen.accept.as_deref(),
+                &["application/json"],
+                media::Body::Text,
+            );
+            match negotiated {
+                Ok(ct) => respond(
+                    StatusCode::OK,
+                    SECURITY_HEADERS,
+                    Some(&jetty_content_type(&ct)),
+                    state().config.node.as_json(),
+                ),
+                Err(media::Negotiation::NotWritable) => {
+                    mvc_error(StatusCode::INTERNAL_SERVER_ERROR, &[], &caller, &seen)
+                }
+                Err(_) => not_mapped("application/json", &caller, &seen),
+            }
+        }
+        // ServiceController.check: 204 when Rserve answers, else 503.
+        "GET /_check" => {
+            let status = match blocking(rserver::is_alive).await {
+                Ok(true) => StatusCode::NO_CONTENT,
+                Ok(false) => StatusCode::SERVICE_UNAVAILABLE,
+                Err(message) => {
+                    return error_message(
+                        400,
+                        "NumberFormatException",
+                        Some(message),
+                        &caller,
+                        &seen,
+                    );
+                }
+            };
+            respond(status, SECURITY_HEADERS, None, Body::empty())
+        }
+        "GET /rserver" => server_info(blocking(rserver::info).await, &caller, &seen),
+        "PUT /rserver" => {
+            let info = blocking(|| {
+                if !rserver::is_running() {
+                    rserver::start();
+                }
+                rserver::info()
+            })
+            .await;
+            server_info(info, &caller, &seen)
+        }
+        "DELETE /rserver" => {
+            let info = blocking(|| {
+                rserver::stop();
+                rserver::info()
+            })
+            .await;
+            server_info(info, &caller, &seen)
+        }
+        // `produces = text/plain`, `limit` defaults to 1000; each line ends with a newline.
+        "GET /rserver/_log" => {
+            // The handler sets its Content-Type itself: only the mapping checks `Accept`.
+            if produces(&seen, "text/plain").is_err() {
+                return not_mapped("text/plain", &caller, &seen);
+            }
+            let params = match query_params(&seen) {
+                Ok(params) => params,
+                Err((key, message)) => {
+                    return error_message(400, key, Some(message), &caller, &seen);
+                }
+            };
+            let values: Vec<String> = params
+                .into_iter()
+                .filter(|(k, _)| k == "limit")
+                .map(|(_, v)| v)
+                .collect();
+            let limit = match int_param(&values, 1000) {
+                Ok(limit) => limit,
+                Err(message) => {
+                    return error_message(
+                        400,
+                        "NumberFormatException",
+                        Some(message),
+                        &caller,
+                        &seen,
+                    );
+                }
+            };
+            match blocking(move || rserver::tail_log(limit)).await {
+                Ok(lines) => {
+                    let body: String = lines.iter().map(|l| format!("{l}\n")).collect();
+                    respond(StatusCode::OK, SECURITY_HEADERS, Some("text/plain"), body)
+                }
+                Err(_) => mvc_error(StatusCode::INTERNAL_SERVER_ERROR, &[], &caller, &seen),
+            }
+        }
+        // `produces = application/octet-stream`: R.version serialized.
+        "GET /rserver/_version" => {
+            if produces(&seen, "application/octet-stream").is_err() {
+                return not_mapped("application/octet-stream", &caller, &seen);
+            }
+            match blocking(rserver::version_raw).await {
+                Ok(bytes) => respond(
+                    StatusCode::OK,
+                    SECURITY_HEADERS,
+                    Some("application/octet-stream"),
+                    bytes,
+                ),
+                Err(e) => r_error(&e, &caller, &seen),
+            }
+        }
         _ => mvc_error(StatusCode::NOT_FOUND, &[], &caller, &seen),
     }
 }

@@ -13,6 +13,11 @@ async fn main() {
         std::process::exit(2);
     }
     original::report_fallbacks();
+    // RServerService.afterPropertiesSet: Rserve starts before the server listens.
+    tokio::task::spawn_blocking(rock_core::rserver::start)
+        .await
+        .expect("starting Rserve");
+    rock_core::rserver::spawn_auto_restart();
     let original = original::Original::start().await;
     let app = units::router().with_state(original.clone());
     // server.port: `--server.port=`, application.yml, else 8085 (ADR-010).
@@ -32,4 +37,8 @@ async fn main() {
         } => {}
     }
     original.stop();
+    // RServerService.destroy.
+    tokio::task::spawn_blocking(rock_core::rserver::stop)
+        .await
+        .expect("stopping Rserve");
 }

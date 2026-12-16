@@ -1,0 +1,23 @@
+recorded_path = "/rserver/_version"
+[request]
+method = "GET"
+path = "/rserver/_version"
+
+[request.headers]
+Accept = "application"
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+accept = "application/octet-stream"
+cache-control = "must-revalidate,no-cache,no-store"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 403

@@ -1,4 +1,4 @@
-recorded_path = "/r/session/dc411bdb-011e-41bf-baf2-80c2812d0a8e"
+recorded_path = "/r/session/cd38c883-ddff-43dc-9bf8-57b3632aace1"
 [request]
 method = "DELETE"
 path = "/r/session/{{fsid}}"

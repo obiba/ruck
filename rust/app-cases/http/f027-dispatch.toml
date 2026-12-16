@@ -1,0 +1,19 @@
+recorded_path = "/rserver/package/a%3Bb"
+[request]
+method = "GET"
+path = "/rserver/package/a%3Bb"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 401
+optional_headers = []
+
+[response.headers]
+cache-control = "must-revalidate,no-cache,no-store"
+content-type = "application/json"
+www-authenticate = 'Basic realm="RockRealm"'
+
+[flow]
+expect_status = 401

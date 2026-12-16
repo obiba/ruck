@@ -1,0 +1,21 @@
+recorded_path = "/_check"
+[request]
+method = "POST"
+path = "/_check"
+
+[response]
+status = 401
+optional_headers = []
+
+[response.headers]
+allow = "GET"
+cache-control = "must-revalidate,no-cache,no-store"
+content-type = "application/json"
+pragma = "no-cache"
+www-authenticate = 'Basic realm="RockRealm"'
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 401

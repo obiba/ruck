@@ -86,60 +86,45 @@ fn decode(text: &str) -> String {
 
 pub fn router() -> Router<Original> {
     Router::new()
-        .route("/", get(route_0).fallback(original::proxy))
-        .route("/_check", get(route_2).fallback(original::proxy))
-        .route("/_info", get(route_1).fallback(original::proxy))
+        .route("/", get(route_0).fallback(fallback))
+        .route("/_check", get(route_2).fallback(fallback))
+        .route("/_info", get(route_1).fallback(fallback))
         .route(
             "/r/session/{id}",
-            get(route_11).delete(route_12).fallback(original::proxy),
+            get(route_11).delete(route_12).fallback(fallback),
         )
-        .route(
-            "/r/session/{id}/_assign",
-            post(route_13).fallback(original::proxy),
-        )
+        .route("/r/session/{id}/_assign", post(route_13).fallback(fallback))
         .route(
             "/r/session/{id}/_download",
-            get(route_16).fallback(original::proxy),
+            get(route_16).fallback(fallback),
         )
-        .route(
-            "/r/session/{id}/_eval",
-            post(route_14).fallback(original::proxy),
-        )
-        .route(
-            "/r/session/{id}/_upload",
-            post(route_15).fallback(original::proxy),
-        )
+        .route("/r/session/{id}/_eval", post(route_14).fallback(fallback))
+        .route("/r/session/{id}/_upload", post(route_15).fallback(fallback))
         .route(
             "/r/session/{id}/command/{cmdId}",
-            get(route_18).delete(route_19).fallback(original::proxy),
+            get(route_18).delete(route_19).fallback(fallback),
         )
         .route(
             "/r/session/{id}/command/{cmdId}/result",
-            get(route_20).fallback(original::proxy),
+            get(route_20).fallback(fallback),
         )
-        .route(
-            "/r/session/{id}/commands",
-            get(route_17).fallback(original::proxy),
-        )
+        .route("/r/session/{id}/commands", get(route_17).fallback(fallback))
         .route(
             "/r/sessions",
             get(route_8)
                 .post(route_9)
                 .delete(route_10)
-                .fallback(original::proxy),
+                .fallback(fallback),
         )
         .route(
             "/rserver",
-            get(route_3)
-                .put(route_4)
-                .delete(route_5)
-                .fallback(original::proxy),
+            get(route_3).put(route_4).delete(route_5).fallback(fallback),
         )
-        .route("/rserver/_log", get(route_6).fallback(original::proxy))
-        .route("/rserver/_version", get(route_7).fallback(original::proxy))
+        .route("/rserver/_log", get(route_6).fallback(fallback))
+        .route("/rserver/_version", get(route_7).fallback(fallback))
         .route(
             "/rserver/package/{name}",
-            get(route_26).delete(route_27).fallback(original::proxy),
+            get(route_26).delete(route_27).fallback(fallback),
         )
         .route(
             "/rserver/packages",
@@ -147,13 +132,13 @@ pub fn router() -> Router<Original> {
                 .put(route_22)
                 .post(route_23)
                 .delete(route_24)
-                .fallback(original::proxy),
+                .fallback(fallback),
         )
         .route(
             "/rserver/packages/_datashield",
-            get(route_25).fallback(original::proxy),
+            get(route_25).fallback(fallback),
         )
-        .fallback(original::proxy)
+        .fallback(fallback)
 }
 
 async fn route_0(State(original): State<Original>, req: Request) -> Response {
@@ -410,4 +395,11 @@ async fn route_27(State(original): State<Original>, req: Request) -> Response {
         req,
     )
     .await
+}
+
+async fn fallback(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle("*", HashMap::new(), req).await
 }

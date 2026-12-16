@@ -36,7 +36,8 @@
         "DELETE /rserver/packages",
         "GET /rserver/packages/_datashield",
         "GET /rserver/package/{name}",
-        "DELETE /rserver/package/{name}"
+        "DELETE /rserver/package/{name}",
+        "*"
       ],
       "switch": "RUST_ANYTHING_UNIT_ROCK_CORE"
     }

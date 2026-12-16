@@ -13,7 +13,7 @@ literal = ["body"]
 optional_headers = []
 
 [response.headers]
-accept = "application/json, application/octet-stream"
+accept = "application/[..]"
 cache-control = "must-revalidate,no-cache,no-store"
 content-type = "text/plain;charset=iso-8859-1"
 pragma = "no-cache"

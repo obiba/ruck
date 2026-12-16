@@ -1,0 +1,43 @@
+Name: rock
+Version: @version@
+Release: 1
+Summary: OBiBa R server controller
+License: GPLv3
+Group: Applications/Engineering
+URL: https://www.obiba.org
+Requires: R-core, R-core-devel
+%define _use_weak_usergroup_deps 1
+%define __strip /bin/true
+
+%description
+R server administration tool that allows to control remotely a R server through REST
+web services.
+
+%install
+cp -a @stage@/. %{buildroot}/
+
+%files
+/usr/share/rock-@version@
+/usr/lib/systemd/system/rock.service
+%config(noreplace) /etc/default/rock
+%attr(750,rock,adm) %config(noreplace) /etc/rock
+%attr(750,rock,adm) %dir /var/lib/rock
+%attr(740,rock,adm) %dir /var/log/rock
+
+%pre
+@preinstall@
+
+%post
+@postinstall@
+
+%pretrans
+@pretrans@
+
+%posttrans
+@posttrans@
+
+%preun
+@prerm@
+
+%postun
+@postrm@

@@ -353,7 +353,7 @@ enum PageFormat {
 
 /// Jetty's ErrorHandler: the first `Accept` type, by quality then order, it can write.
 fn page_format(accept: Option<&str>) -> Option<PageFormat> {
-    let Some(accept) = accept.filter(|a| !a.trim().is_empty()) else {
+    let Some(accept) = accept.filter(|a| !crate::java::trim(a).is_empty()) else {
         return Some(PageFormat::Html);
     };
     let mut types: Vec<(f32, String)> = accept
@@ -364,9 +364,9 @@ fn page_format(accept: Option<&str>) -> Option<PageFormat> {
             let mut t = String::new();
             let mut q = 1.0;
             for (i, p) in m.split(';').enumerate() {
-                let p = p.trim();
+                let p = crate::java::trim(p);
                 match p.strip_prefix("q=") {
-                    Some(v) if i > 0 => q = v.trim().parse::<f32>().unwrap_or(1.0),
+                    Some(v) if i > 0 => q = crate::java::trim(v).parse::<f32>().unwrap_or(1.0),
                     _ if i == 0 => t = p.to_ascii_lowercase(),
                     _ => t.push_str(&format!(";{p}")),
                 }
@@ -391,6 +391,17 @@ pub fn forbidden_page(
     accept: Option<&str>,
     url: &str,
 ) -> Option<(&'static str, String)> {
+    error_page(403, "Forbidden", method, accept, url)
+}
+
+/// Jetty's ErrorHandler page for `status` with `message` (also its reason in the title).
+pub fn error_page(
+    status: u16,
+    message: &str,
+    method: &str,
+    accept: Option<&str>,
+    url: &str,
+) -> Option<(&'static str, String)> {
     if !matches!(method, "GET" | "POST" | "HEAD") {
         return None;
     }
@@ -398,21 +409,26 @@ pub fn forbidden_page(
         PageFormat::Json => (
             "application/json",
             format!(
-                "{{\n\"message\":\"Forbidden\",\n\"url\":\"{}\",\n\"status\":\"403\"\n}}",
+                "{{\n\"message\":\"{}\",\n\"url\":\"{}\",\n\"status\":\"{status}\"\n}}",
+                json_escape(message),
                 json_escape(url)
             ),
         ),
         PageFormat::Text => (
             "text/plain;charset=iso-8859-1",
-            format!("HTTP ERROR 403 Forbidden\nURI: {url}\nSTATUS: 403\nMESSAGE: Forbidden\n"),
-        ),
-        PageFormat::Html => (
-            "text/html;charset=iso-8859-1",
             format!(
-                "<html>\n<head>\n<meta http-equiv=\"Content-Type\" content=\"text/html;charset=ISO-8859-1\"/>\n<title>Error 403 Forbidden</title>\n</head>\n<body>\n<h2>HTTP ERROR 403 Forbidden</h2>\n<table>\n<tr><th>URI:</th><td>{}</td></tr>\n<tr><th>STATUS:</th><td>403</td></tr>\n<tr><th>MESSAGE:</th><td>Forbidden</td></tr>\n</table>\n\n</body>\n</html>\n",
-                xml_escape(url)
+                "HTTP ERROR {status} {message}\nURI: {url}\nSTATUS: {status}\nMESSAGE: {message}\n"
             ),
         ),
+        PageFormat::Html => {
+            let (m, u) = (xml_escape(message), xml_escape(url));
+            (
+                "text/html;charset=iso-8859-1",
+                format!(
+                    "<html>\n<head>\n<meta http-equiv=\"Content-Type\" content=\"text/html;charset=ISO-8859-1\"/>\n<title>Error {status} {m}</title>\n</head>\n<body>\n<h2>HTTP ERROR {status} {m}</h2>\n<table>\n<tr><th>URI:</th><td>{u}</td></tr>\n<tr><th>STATUS:</th><td>{status}</td></tr>\n<tr><th>MESSAGE:</th><td>{m}</td></tr>\n</table>\n\n</body>\n</html>\n"
+                ),
+            )
+        }
     })
 }
 

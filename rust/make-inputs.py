@@ -401,6 +401,54 @@ for i, (m, path, h, st) in enumerate([
 ]):
     case(f"e{i:03d}-packages", m, path, h, status=st)
 
+# --- wave 6: what Jetty, Spring Security's firewall and Spring MVC answer before a controller.
+# Only answers whose headers do not depend on the JVM's reflection order (several methods in
+# `Allow`): those are compared as sets by `rust/raw-check.py`, with what the recorder cannot send.
+for i, (m, path, h, st) in enumerate([
+    ("HEAD", "/", {}, 200),
+    ("HEAD", "/rserver", ADMIN, 200),
+    ("HEAD", "/rserver/package/zzz", ADMIN, 404),
+    ("HEAD", "/nothing", ADMIN, 403),
+    ("HEAD", "/r/session/x/_eval", ADMIN, 403),
+    ("OPTIONS", "/", {}, 200),
+    ("OPTIONS", "/_check", {}, 200),
+    ("OPTIONS", "/r/session/x/_eval", ADMIN, 200),
+    ("OPTIONS", "/rserver/_version", ADMIN, 200),
+    ("OPTIONS", "/rserver", {}, 401),
+    ("OPTIONS", "/nothing", ADMIN, 403),
+    ("OPTIONS", "/rserver/xyz", ADMIN, 403),
+    ("PATCH", "/", {}, 401),
+    ("POST", "/_check", {}, 401),
+    ("POST", "/", ADMIN, 403),
+    ("DELETE", "/rserver/_log", ADMIN, 403),
+    ("PATCH", "/r/session/x/_assign", USER, 403),
+    ("PUT", "/_info", {**ADMIN, **J}, 403),
+    ("POST", "/rserver/xyz", ADMIN, 403),
+    ("GET", "/rserver/", ADMIN, 403),
+    ("GET", "/r/sessions/", {}, 401),
+    ("GET", "/rserver/package/", ADMIN, 403),
+    ("GET", "/nothing", {**ADMIN, **J}, 403),
+    ("GET", "/nothing", {**ADMIN, "Accept": "text/plain"}, 403),
+    ("GET", "/rserver;x=1", ADMIN, 401),
+    ("GET", "/rserver/_log;x", ADMIN, 401),
+    ("GET", PK + "/a%2Eexe", ADMIN, 401),
+    ("GET", PK + "/a%3Bb", ADMIN, 401),
+    ("GET", PK + "/a.b;x=1", ADMIN, 401),
+    ("GET", PK + "/%E2%80%A8", ADMIN, 401),
+    ("GET", PK + "/%C2%85", {**ADMIN, **J}, 404),
+    ("GET", PK + "/a%7Bb", {**ADMIN, **J}, 404),
+    ("GET", "/rserver%2F_log", ADMIN, 400),
+    ("GET", PK + "/a%25b", ADMIN, 400),
+    ("GET", PK + "/a%5Cb", ADMIN, 400),
+    ("GET", PK + "/a%09b", ADMIN, 400),
+    ("GET", PK + "/%2e", ADMIN, 400),
+    ("GET", PK + "/a%C3b?x=1", ADMIN, 400),
+    ("GET", PK + "/a%00b", ADMIN, 400),
+    ("GET", "/x/..;/y", ADMIN, 400),
+    ("TRACE", "/", {}, 401),
+]):
+    case(f"f{i:03d}-dispatch", m, path, h, status=st)
+
 # --- server stop/start last: they change the server's state
 case("a90-session-before-stop", "POST", "/r/sessions", ADMIN, status=201, capture={"zsid": "/id"})
 case("a91-stop", "DELETE", "/rserver", ADMIN, status=200)

@@ -7,7 +7,7 @@ use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
 use rock_core::auth::{self, Caller, Decision, ERROR_PAGE_HEADERS, SECURITY_HEADERS};
-use rock_core::{media, rserver, state};
+use rock_core::{media, rserver, state, web};
 
 mod packages;
 mod r;
@@ -42,6 +42,8 @@ struct Seen {
     query: Option<String>,
     content_type: Option<String>,
     host: String,
+    /// The path as sent (Spring Boot's error `path`); `path` is the decoded routing path.
+    raw_path: String,
     /// The full request URL Jetty prints on its error pages.
     url: String,
 }
@@ -53,7 +55,11 @@ impl Seen {
             .get(header::HOST)
             .and_then(|v| v.to_str().ok())
             .unwrap_or("localhost");
-        let path = req.uri().path_and_query().map_or("/", |p| p.as_str());
+        let routed = req.uri().path_and_query().map_or("/", |p| p.as_str());
+        let path = req
+            .extensions()
+            .get::<crate::jetty::RawTarget>()
+            .map_or(routed, |t| t.0.as_str());
         Seen {
             method: req.method().to_string(),
             path: req.uri().path().to_string(),
@@ -73,6 +79,7 @@ impl Seen {
                 .get(header::CONTENT_TYPE)
                 .map(|v| v.as_bytes().iter().map(|b| *b as char).collect()),
             host: host.to_string(),
+            raw_path: path.split('?').next().unwrap_or(path).to_string(),
             url: format!("http://{host}{path}"),
         }
     }
@@ -301,12 +308,19 @@ fn json_body(value: &impl serde::Serialize, caller: &Caller, seen: &Seen) -> Res
 /// the MVC error set (a 406's `Accept`) stay.
 fn mvc_error(
     status: StatusCode,
-    extra: &[(&'static str, &'static str)],
+    extra: &[(&'static str, &str)],
     caller: &Caller,
     seen: &Seen,
 ) -> Response {
     let mut r = if !state().config.security_enabled {
-        respond(status, ERROR_PAGE_HEADERS, None, Body::empty())
+        let mut r = crate::jetty::boot_error(
+            status,
+            seen.accept.as_deref(),
+            &seen.raw_path,
+            ERROR_PAGE_HEADERS,
+        );
+        r.extensions_mut().insert(NotConverted);
+        r
     } else {
         match caller {
             Caller::Anonymous => unauthorized(auth::FULL_AUTH, ERROR_PAGE_HEADERS),
@@ -314,9 +328,42 @@ fn mvc_error(
         }
     };
     for (k, v) in extra {
-        r.headers_mut().insert(*k, HeaderValue::from_static(v));
+        if let Ok(v) = HeaderValue::from_str(v) {
+            r.headers_mut().insert(*k, v);
+        }
     }
     r
+}
+
+/// What Spring MVC does with a request no handler takes: OPTIONS lists the mapped methods, a
+/// mapped path with another method is a 405, any other path the resource handler's 404.
+fn dispatch(caller: &Caller, seen: &Seen) -> Response {
+    let options = seen.method == "OPTIONS";
+    match web::mapped_methods(&seen.path) {
+        Some(methods) if options => {
+            let mut r = respond(StatusCode::OK, SECURITY_HEADERS, None, Body::empty());
+            let h = r.headers_mut();
+            if let Ok(allow) = HeaderValue::from_str(&web::allow_options(methods)) {
+                h.insert(header::ALLOW, allow);
+            }
+            h.insert("accept-patch", HeaderValue::from_static(""));
+            h.insert("accept-query", HeaderValue::from_static(""));
+            r
+        }
+        Some(methods) => mvc_error(
+            StatusCode::METHOD_NOT_ALLOWED,
+            &[("allow", &web::allow_405(methods))],
+            caller,
+            seen,
+        ),
+        None if options => mvc_error(
+            StatusCode::NOT_FOUND,
+            &[("allow", web::RESOURCE_ALLOW)],
+            caller,
+            seen,
+        ),
+        None => mvc_error(StatusCode::NOT_FOUND, &[], caller, seen),
+    }
 }
 
 /// Spring Security's filter chain: `Err(response)` when the request stops there.
@@ -342,6 +389,9 @@ async fn filter(seen: &Seen) -> Result<Caller, Response> {
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     let seen = Seen::of(&req);
     let mut response = routed(route, params, req, &seen).await;
+    if !response.headers().contains_key(header::ALLOW) {
+        response.extensions_mut().insert(crate::jetty::NoAllow);
+    }
     // A body Spring's message converters wrote (JSON, bytes; never Jetty's error pages) gets
     // its reflected-file-download guard, unless the status is 1xx or 3xx.
     let status = response.status().as_u16();
@@ -366,10 +416,19 @@ async fn routed(
     req: Request,
     seen: &Seen,
 ) -> Response {
+    // StrictHttpFirewall checks a header value when it is read: Authorization before
+    // authentication, the others once the request is authorized.
+    let bad = |v: &HeaderValue| !web::header_value_ok(v.as_bytes());
+    if req.headers().get_all(header::AUTHORIZATION).iter().any(bad) {
+        return mvc_error(StatusCode::BAD_REQUEST, &[], &Caller::Anonymous, seen);
+    }
     let caller = match filter(seen).await {
         Ok(caller) => caller,
         Err(denied) => return denied,
     };
+    if req.headers().values().any(bad) {
+        return mvc_error(StatusCode::BAD_REQUEST, &[], &caller, seen);
+    }
     let body = req.into_body();
     let (form, body) = match seen.content_type.as_deref() {
         Some(ct)
@@ -499,6 +558,6 @@ async fn routed(
                 Err(e) => r_error(&e, &caller, seen),
             }
         }
-        _ => mvc_error(StatusCode::NOT_FOUND, &[], &caller, seen),
+        _ => dispatch(&caller, seen),
     }
 }

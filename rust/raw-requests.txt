@@ -1,0 +1,155 @@
+# Requests the recorder cannot send as written; `raw-check.py` compares the Java and Rust answers.
+# Jetty: URI compliance (RFC3986 mode)
+GET //rserver
+GET /rserver//_log
+GET /rserver%2F_log
+GET /rserver/package/a%25b
+GET /rserver/package/a%5Cb
+GET /rserver/package/a\b
+GET /rserver/package/a%09b
+GET /rserver/package/a%0Ab
+GET /rserver/package/a%0Db
+GET /rserver/package/a%7Fb
+GET /rserver/package/a%00b
+GET /rserver/package/a%ZZb
+GET /rserver/package/a%C3b?x=1
+GET /rserver/package/%2e
+GET /rserver/%2e%2e/rserver
+GET /x;a/%2e%2E
+GET /x/%2e%2E;a
+GET /x/.%2e/y
+GET /x/..;/y
+GET /a%2F%25%5C//b
+GET /x/a%5c%2f
+GET /rserver/package/a{b
+GET /rserver/package/a"b
+GET /rserver/package/a|b
+# hyper refuses `<` and `>` (bare 400): GET //x?q=<>
+GET //rserver accept=application/json
+GET //rserver accept=text/plain
+PATCH //x
+HEAD //x
+GET /rserver/package/%u002e
+GET /rserver/package/a%u0041
+# Jetty: Host
+GET /_check anon nohost
+GET /_check anon nohost http10
+GET /_check anon host=a_b
+GET /_check anon host=a..b
+GET /_check anon host=a:x
+GET /_check anon host=a:99999
+GET /_check anon host=a:0
+GET /_check anon host=a:
+GET /_check anon host=[::1
+GET /_check anon host=[::1]:8085
+GET /_check anon host=rock-1:8085
+GET /_check anon host=:80
+GET http://localhost/rserver
+GET http://other:1/rserver
+# Spring Security firewall
+GET /./rserver
+GET /./rserver anon
+GET /rserver/./_log
+GET /rserver/../rserver
+GET /rserver/x/..
+GET /rserver/.
+GET /rserver;x=1
+GET /rserver/_log;x
+GET /rserver/package/a%2Eexe
+GET /rserver/package/a%2Eexe anon
+GET /rserver/package/a%3Bb
+GET /rserver/package/a.b;x=1
+GET /rserver/package/%E2%80%A8
+GET /x/a%2e
+TRACE / anon
+TRACE /
+FOO /
+# Spring MVC dispatch
+GET /nothing
+GET /nothing anon
+HEAD /nothing
+HEAD /
+HEAD /rserver
+HEAD /_check
+HEAD /rserver/package/zzz
+HEAD /r/session/x/_eval
+OPTIONS / anon
+OPTIONS /
+OPTIONS /rserver
+OPTIONS /rserver anon
+OPTIONS /nothing
+OPTIONS /rserver/xyz
+OPTIONS /_check anon
+OPTIONS /_info anon
+OPTIONS /r/sessions
+OPTIONS /r/session/x
+OPTIONS /r/session/x/_assign
+OPTIONS /r/session/x/_download
+OPTIONS /r/session/x/_eval
+OPTIONS /r/session/x/_upload
+OPTIONS /r/session/x/command/y
+OPTIONS /r/session/x/command/y/result
+OPTIONS /r/session/x/commands
+OPTIONS /rserver/_log
+OPTIONS /rserver/_version
+OPTIONS /rserver/package/x
+OPTIONS /rserver/packages
+OPTIONS /rserver/packages/_datashield
+PATCH /rserver
+PATCH / anon
+POST / anon
+POST /
+POST /_check anon
+PATCH /r/sessions
+PATCH /r/session/x
+PATCH /r/session/x/_assign
+PATCH /r/session/x/command/y
+PATCH /rserver/package/x
+PATCH /rserver/packages
+PATCH /_info anon
+PUT /_info anon
+DELETE /rserver/_log
+POST /rserver/xyz
+PATCH /rserver/xyz
+GET /rserver/xyz
+GET /r/sessions/
+GET /r/sessions/ anon
+POST /r/sessions/
+GET /rserver/
+GET /rserver/package/
+GET /rserver/package/%C3%A9
+GET /rserver/package/a%20b
+GET /rserver/package/a%7Bb
+GET /rserver/package/%C2%85
+GET /rserver/package/a.
+GET /rserver?x=%00
+GET /rserver?a%00=1
+GET /nothing accept=application/json
+GET /nothing accept=text/plain
+PATCH /rserver accept=application/json
+# Independent review (wave 6): header values, decoded paths, Host, authority, canonical paths
+GET /rserver/_version hdr=X-Foo:a\x85
+GET / anon hdr=X-Foo:a\x85
+GET / anon hdr=Authorization:Basic_YWRtaW5pc3RyYXRvcjpwYXNzd29yZA==\x85
+GET /rserver anon hdr=X-Foo:a\x85
+GET /rserver/_version hdr=Accept:application/json\x85
+# hyper refuses control bytes in a header with a bare 400 (Jetty: "Illegal character CNTL=0x1" page): GET / anon hdr=X-Foo:a\x01
+GET / anon hdr=X-Foo:a\tb
+GET /_inf%6F anon
+GET /%5Fcheck anon
+GET /rserver/_lo%67?limit=0
+PATCH /rserver/_versio%6E
+OPTIONS /r/sessio%6E/x
+GET /rserver/package/%6Eotapkg accept=application/json
+GET /_check anon host=_
+GET /_check anon nohost hdr=Host:_
+GET /_check anon hdr=Host:localhost
+GET http://LOCALHOST/_check anon
+GET http://localhost:80/_check anon
+GET http://user@localhost/_check anon
+GET /.. anon
+GET /rserver/../..
+GET /.%2e
+GET * anon
+OPTIONS * anon
+GET /a/%uD800

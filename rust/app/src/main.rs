@@ -1,3 +1,4 @@
+mod jetty;
 mod opal;
 mod original;
 mod units;
@@ -22,8 +23,10 @@ async fn main() {
     rock_core::sessions::spawn_expiry();
     let original = original::Original::start().await;
     // Uploads up to Rock's 5 GB (spring.servlet.multipart.max-file-size): no axum body limit.
-    let app = units::router()
-        .with_state(original.clone())
+    // The guard wraps the whole router, so it sees what axum adds after a handler (Allow).
+    let app = axum::Router::new()
+        .fallback_service(units::router().with_state(original.clone()))
+        .layer(axum::middleware::from_fn(jetty::guard))
         .layer(axum::extract::DefaultBodyLimit::disable());
     // server.port: `--server.port=`, application.yml, else 8085 (ADR-010).
     let port = rock_core::state().config.port;

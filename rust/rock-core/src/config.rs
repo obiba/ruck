@@ -548,7 +548,7 @@ impl crate::port::Node {
 mod tests {
     use super::*;
 
-    const SHIPPED: &str = include_str!("../../../reference/src/dist/conf/application.yml");
+    const SHIPPED: &str = include_str!("../../../packaging/conf/application.yml");
 
     fn bind(yaml: &str) -> Result<Config, String> {
         Config::bind(&Props::from_yaml(yaml)?, None)

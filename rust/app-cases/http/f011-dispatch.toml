@@ -1,0 +1,22 @@
+recorded_path = "/rserver/xyz"
+[request]
+method = "OPTIONS"
+path = "/rserver/xyz"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+allow = "GET, HEAD, PATCH, POST, PUT, DELETE, TRACE, OPTIONS"
+cache-control = "must-revalidate,no-cache,no-store"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 403

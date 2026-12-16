@@ -1,0 +1,23 @@
+recorded_path = "/r/session/x/_eval"
+[request]
+method = "HEAD"
+path = "/r/session/x/_eval"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+allow = "POST"
+cache-control = "must-revalidate,no-cache,no-store"
+content-type = "text/html;charset=iso-8859-1"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 403

@@ -1,0 +1,43 @@
+# raw-check.py with security.enabled: false (Spring Boot's /error answers).
+GET /nothing
+GET /nothing accept=text/html
+GET /nothing accept=application/xml
+GET /nothing accept=text/plain
+GET /nothing accept=*/*
+GET /nothing accept=text/*
+GET /nothing accept=application/*
+GET /nothing accept=image/png
+GET /nothing accept=text/html;q=0.5,_application/json
+GET /nothing accept=application/json;charset=latin1
+GET /nothing accept=bogus
+POST /nothing
+PUT /nothing
+DELETE /nothing
+PATCH /nothing
+HEAD /nothing
+OPTIONS /nothing
+OPTIONS /rserver
+OPTIONS /r/sessions/
+PATCH /rserver
+PATCH /rserver accept=text/html
+GET /./rserver
+GET /./rserver accept=text/html
+TRACE /
+GET /rserver/package/a%2Eexe
+GET /r/sessions/
+GET /rserver/x/y
+GET /rserver
+GET /rserver/_version accept=application/json
+GET /rserver/_log?limit=x
+POST /rserver/packages
+DELETE /rserver/packages
+POST /r/session/x/_eval
+GET /rserver/package/zzz accept=text/html
+GET //rserver
+GET / hdr=X-Foo:a\x85
+GET / hdr=Authorization:Basic_YWRtaW5pc3RyYXRvcjpwYXNzd29yZA==\x85
+GET /_inf%6F
+GET /%5Fcheck
+PATCH /rserver/_versio%6E
+OPTIONS /r/sessio%6E/x
+GET /..

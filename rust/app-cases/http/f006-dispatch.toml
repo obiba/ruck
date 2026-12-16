@@ -1,0 +1,22 @@
+recorded_path = "/_check"
+[request]
+method = "OPTIONS"
+path = "/_check"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+accept-patch = ""
+accept-query = ""
+allow = "GET,HEAD,OPTIONS"
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+expires = "0"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 200

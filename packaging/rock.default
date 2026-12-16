@@ -1,0 +1,13 @@
+# Defaults for the rock service, read by rock.service (EnvironmentFile)
+
+# location of the rock distribution
+ROCK_DIST=/usr/share/rock
+
+# rock home location
+ROCK_HOME=/var/lib/rock
+
+# rock log directory
+ROCK_LOG=/var/log/rock
+
+# arguments to pass to rock (--key=value overrides application.yml)
+ROCK_ARGS=""

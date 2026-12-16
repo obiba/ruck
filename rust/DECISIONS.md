@@ -75,3 +75,9 @@ Decision: The Rust server starts, probes and stops its own Rserve (port from its
 Status: accepted (2026-12-16, the user chose the safe behaviour)
 Context: On stop, Rock deletes the R working directory's contents with a `java.io.File` walk that follows symbolic links to directories, deleting the files they point to outside `work/R`.
 Decision: The Rust port deletes the links themselves, never their targets.
+
+## ADR-016: Packages built from this repository
+Status: proposed (2026-12-16), for the user to accept
+Context: Rock's deb and rpm come from its Maven build, its Docker images from `docker-rock` (a JVM image and a native one). The Rust build replaces the server only; R, its packages, the service user and the configuration stay as they are.
+Decision: `packaging/` builds the `rock` deb and rpm with Rock's layout, service unit, maintainer scripts and configuration files, the binary in place of the JVM (`start.sh` execs it; `/etc/default/rock` loses the Java settings), and a Docker image that layers the binary onto the published `obiba/rock` image (keeping its R setup, entrypoint and first-run configuration) and removes the JRE. Version: `rust/app/Cargo.toml` unless `version=` is given. `../rock` and `../docker-rock` are not changed.
+Consequences: Same package name and paths: installing the Rust package upgrades a Java one in place. The image is as large as the JVM one (the JRE is removed in a later layer); a slimmer image needs docker-rock's Dockerfile to drop the JRE itself.

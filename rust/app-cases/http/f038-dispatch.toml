@@ -1,0 +1,18 @@
+recorded_path = "/rserver/package/a%00b"
+[request]
+method = "GET"
+path = "/rserver/package/a%00b"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+cache-control = "must-revalidate,no-cache,no-store"
+content-type = "text/html;charset=iso-8859-1"
+
+[flow]
+expect_status = 400

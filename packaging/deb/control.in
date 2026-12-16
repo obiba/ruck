@@ -1,0 +1,13 @@
+Package: rock
+Version: @version@
+Architecture: @arch@
+Maintainer: OBiBa <info@obiba.org>
+Section: devel
+Priority: optional
+Pre-Depends: debconf, coreutils (>= 6.10)
+Depends: adduser, procps, r-base-core
+Homepage: https://www.obiba.org
+Description: OBiBa R server controller
+ R server administration tool that allows to control remotely a R server through REST
+ web services. This ensures a safe execution context of arbitrary R scripts on
+ this R server.

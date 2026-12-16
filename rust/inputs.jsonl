@@ -373,6 +373,47 @@
 {"name": "e066-packages", "method": "POST", "path": "/rserver/packages?name=e%CC%81%E2%84%AB&manager=nope", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 201}}
 {"name": "e067-packages", "method": "GET", "path": "/rserver/package/data.table", "headers": {}, "flow": {"expect_status": 401}}
 {"name": "e068-packages", "method": "GET", "path": "/r/session/x.exe", "headers": {"Accept": "application/json"}, "flow": {"expect_status": 401}}
+{"name": "f000-dispatch", "method": "HEAD", "path": "/", "headers": {}, "flow": {"expect_status": 200}}
+{"name": "f001-dispatch", "method": "HEAD", "path": "/rserver", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 200}}
+{"name": "f002-dispatch", "method": "HEAD", "path": "/rserver/package/zzz", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 404}}
+{"name": "f003-dispatch", "method": "HEAD", "path": "/nothing", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 403}}
+{"name": "f004-dispatch", "method": "HEAD", "path": "/r/session/x/_eval", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 403}}
+{"name": "f005-dispatch", "method": "OPTIONS", "path": "/", "headers": {}, "flow": {"expect_status": 200}}
+{"name": "f006-dispatch", "method": "OPTIONS", "path": "/_check", "headers": {}, "flow": {"expect_status": 200}}
+{"name": "f007-dispatch", "method": "OPTIONS", "path": "/r/session/x/_eval", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 200}}
+{"name": "f008-dispatch", "method": "OPTIONS", "path": "/rserver/_version", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 200}}
+{"name": "f009-dispatch", "method": "OPTIONS", "path": "/rserver", "headers": {}, "flow": {"expect_status": 401}}
+{"name": "f010-dispatch", "method": "OPTIONS", "path": "/nothing", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 403}}
+{"name": "f011-dispatch", "method": "OPTIONS", "path": "/rserver/xyz", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 403}}
+{"name": "f012-dispatch", "method": "PATCH", "path": "/", "headers": {}, "flow": {"expect_status": 401}}
+{"name": "f013-dispatch", "method": "POST", "path": "/_check", "headers": {}, "flow": {"expect_status": 401}}
+{"name": "f014-dispatch", "method": "POST", "path": "/", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 403}}
+{"name": "f015-dispatch", "method": "DELETE", "path": "/rserver/_log", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 403}}
+{"name": "f016-dispatch", "method": "PATCH", "path": "/r/session/x/_assign", "headers": {"Authorization": "Basic dXNlcjpwYXNzd29yZA=="}, "flow": {"expect_status": 403}}
+{"name": "f017-dispatch", "method": "PUT", "path": "/_info", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA==", "Accept": "application/json"}, "flow": {"expect_status": 403}}
+{"name": "f018-dispatch", "method": "POST", "path": "/rserver/xyz", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 403}}
+{"name": "f019-dispatch", "method": "GET", "path": "/rserver/", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 403}}
+{"name": "f020-dispatch", "method": "GET", "path": "/r/sessions/", "headers": {}, "flow": {"expect_status": 401}}
+{"name": "f021-dispatch", "method": "GET", "path": "/rserver/package/", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 403}}
+{"name": "f022-dispatch", "method": "GET", "path": "/nothing", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA==", "Accept": "application/json"}, "flow": {"expect_status": 403}}
+{"name": "f023-dispatch", "method": "GET", "path": "/nothing", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA==", "Accept": "text/plain"}, "flow": {"expect_status": 403}}
+{"name": "f024-dispatch", "method": "GET", "path": "/rserver;x=1", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 401}}
+{"name": "f025-dispatch", "method": "GET", "path": "/rserver/_log;x", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 401}}
+{"name": "f026-dispatch", "method": "GET", "path": "/rserver/package/a%2Eexe", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 401}}
+{"name": "f027-dispatch", "method": "GET", "path": "/rserver/package/a%3Bb", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 401}}
+{"name": "f028-dispatch", "method": "GET", "path": "/rserver/package/a.b;x=1", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 401}}
+{"name": "f029-dispatch", "method": "GET", "path": "/rserver/package/%E2%80%A8", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 401}}
+{"name": "f030-dispatch", "method": "GET", "path": "/rserver/package/%C2%85", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA==", "Accept": "application/json"}, "flow": {"expect_status": 404}}
+{"name": "f031-dispatch", "method": "GET", "path": "/rserver/package/a%7Bb", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA==", "Accept": "application/json"}, "flow": {"expect_status": 404}}
+{"name": "f032-dispatch", "method": "GET", "path": "/rserver%2F_log", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 400}}
+{"name": "f033-dispatch", "method": "GET", "path": "/rserver/package/a%25b", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 400}}
+{"name": "f034-dispatch", "method": "GET", "path": "/rserver/package/a%5Cb", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 400}}
+{"name": "f035-dispatch", "method": "GET", "path": "/rserver/package/a%09b", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 400}}
+{"name": "f036-dispatch", "method": "GET", "path": "/rserver/package/%2e", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 400}}
+{"name": "f037-dispatch", "method": "GET", "path": "/rserver/package/a%C3b?x=1", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 400}}
+{"name": "f038-dispatch", "method": "GET", "path": "/rserver/package/a%00b", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 400}}
+{"name": "f039-dispatch", "method": "GET", "path": "/x/..;/y", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 400}}
+{"name": "f040-dispatch", "method": "TRACE", "path": "/", "headers": {}, "flow": {"expect_status": 401}}
 {"name": "a90-session-before-stop", "method": "POST", "path": "/r/sessions", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 201, "capture": {"zsid": "/id"}}}
 {"name": "a91-stop", "method": "DELETE", "path": "/rserver", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 200}}
 {"name": "a92-status-stopped", "method": "GET", "path": "/rserver", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 200}}

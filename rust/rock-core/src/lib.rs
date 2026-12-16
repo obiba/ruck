@@ -8,6 +8,7 @@ pub mod packages;
 pub mod port;
 pub mod rserver;
 pub mod sessions;
+pub mod web;
 
 use std::sync::OnceLock;
 

@@ -1,0 +1,15 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html;charset=ISO-8859-1"/>
+<title>Error 400 Ambiguous URI path encoding</title>
+</head>
+<body>
+<h2>HTTP ERROR 400 Ambiguous URI path encoding</h2>
+<table>
+<tr><th>URI:</th><td>http://[..]/rserver/package/a%25b</td></tr>
+<tr><th>STATUS:</th><td>400</td></tr>
+<tr><th>MESSAGE:</th><td>Ambiguous URI path encoding</td></tr>
+</table>
+
+</body>
+</html>

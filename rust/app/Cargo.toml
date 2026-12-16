@@ -20,5 +20,6 @@ tempfile = "3.27.0"
 futures-util = "0.3.34"
 tokio-util = { version = "0.7.20", features = ["io"] }
 serde = "1.0.230"
+jiff = "1.1.1"
 
 [workspace]

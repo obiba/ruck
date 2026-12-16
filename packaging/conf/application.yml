@@ -1,0 +1,46 @@
+# Rserver controller port
+server:
+  port: 8085
+
+# Cluster node
+node:
+  # server id
+  id: rserver
+  # cluster name
+  cluster: default
+  # informative tags
+  tags:
+  # optional public address, required only for self-registration
+#  server: http://localhost:8085
+
+# Opal app self-registration
+#opal:
+#  server: http://localhost:8080
+#  token: changeit
+
+# R executable path, required to launch Rserver
+r:
+  exec: /usr/bin/R
+  repos: https://cloud.r-project.org
+  # R session timeout in minutes (<0 is no timeout)
+  sessionTimeout: 240
+
+# Security
+security:
+  users:
+    # administrator, can do all
+    - id: administrator
+      secret: password
+      roles: administrator
+    # manager of the R server and sessions, can manage the server but cannot use R
+    - id: manager
+      secret: password
+      roles: manager
+    # R sessions user, can use R
+    - id: user
+      secret: password
+      roles: user
+  # RAppArmor profile to apply to user role, see setup instructions at <https://github.com/jeroen/RAppArmor>
+  apparmor:
+    enabled: false
+    profile: testprofile

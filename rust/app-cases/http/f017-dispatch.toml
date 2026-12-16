@@ -1,0 +1,23 @@
+recorded_path = "/_info"
+[request]
+method = "PUT"
+path = "/_info"
+
+[request.headers]
+Accept = "application/json"
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+allow = "GET"
+cache-control = "must-revalidate,no-cache,no-store"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 403

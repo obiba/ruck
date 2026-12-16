@@ -1,9 +1,9 @@
 # App replay
 
-Build: `rust/run-original.sh '{port}'`
+Build: `rust/run-rust.sh '{port}'`
 
-Passed: 390/390
+Passed: 431/431
 
-Fallback rate: not reported by this build
+Fallback rate: 0.0% (0/431 cases answered by the original)
 
 Every case matches.

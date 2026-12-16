@@ -1,0 +1,25 @@
+recorded_path = "/r/session/x/_eval"
+[request]
+method = "OPTIONS"
+path = "/r/session/x/_eval"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+accept-patch = ""
+accept-query = ""
+allow = "POST,OPTIONS"
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+expires = "0"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 200

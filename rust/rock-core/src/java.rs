@@ -155,7 +155,7 @@ pub fn double_to_string(d: f64) -> String {
 }
 
 /// `String.hashCode`.
-fn string_hash(s: &str) -> i32 {
+pub fn string_hash(s: &str) -> i32 {
     s.encode_utf16()
         .fold(0i32, |h, u| h.wrapping_mul(31).wrapping_add(u as i32))
 }
@@ -183,6 +183,274 @@ pub fn hashmap_first(entries: &[(String, String)]) -> Option<(String, String)> {
         .enumerate()
         .min_by_key(|(i, (k, _))| (bucket(k), *i))
         .map(|(_, e)| e)
+}
+
+/// `Base64.getDecoder().decode(String)` (JDK 21). `Err` is the IllegalArgumentException message.
+/// (Java's precomputed output length never falls short of the data, so it adds no error.)
+pub fn base64_decode(s: &str) -> Result<Vec<u8>, String> {
+    // getBytes(ISO_8859_1): a char above U+00FF becomes '?'.
+    let src: Vec<u8> = s.chars().map(|c| u8::try_from(c).unwrap_or(b'?')).collect();
+    let len = src.len();
+    if len == 0 {
+        return Ok(vec![]);
+    }
+    if len < 2 {
+        return Err("Input byte[] should at least have 2 bytes for base64 bytes".into());
+    }
+    let mut out = vec![];
+    let (mut bits, mut shift, mut sp) = (0u32, 18i32, 0usize);
+    while sp < len {
+        let b = src[sp];
+        sp += 1;
+        let v = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => {
+                let bad_end = shift == 6 && (sp == len || src[sp] != b'=');
+                if shift == 6 && sp < len {
+                    sp += 1;
+                }
+                if bad_end || shift == 18 {
+                    return Err("Input byte array has wrong 4-byte ending unit".into());
+                }
+                break;
+            }
+            _ => {
+                // Integer.toString(signed byte, 16).
+                let v = b as i8;
+                let sign = if v < 0 { "-" } else { "" };
+                return Err(format!(
+                    "Illegal base64 character {sign}{:x}",
+                    v.unsigned_abs()
+                ));
+            }
+        };
+        bits |= (v as u32) << shift;
+        shift -= 6;
+        if shift < 0 {
+            for k in [16, 8, 0] {
+                out.push((bits >> k) as u8);
+            }
+            (bits, shift) = (0, 18);
+        }
+    }
+    match shift {
+        6 => out.push((bits >> 16) as u8),
+        0 => {
+            out.push((bits >> 16) as u8);
+            out.push((bits >> 8) as u8);
+        }
+        12 => return Err("Last unit does not have enough valid bits".into()),
+        _ => {}
+    }
+    if sp < len {
+        return Err(format!(
+            "Input byte array has incorrect ending byte at {sp}"
+        ));
+    }
+    Ok(out)
+}
+
+/// `URLDecoder.decode(s, "utf-8")` (JDK 21). Escapes are read in UTF-16 units with
+/// `Integer.parseInt(s, i + 1, i + 3, 16)`, so a sign is accepted (`"%+4"` is 0x04, `"%-0"` is 0)
+/// and Unicode digits count (`"%\u{663}\u{663}"` is 0x33). A lone surrogate in an error message
+/// is '?', as Java writes it in UTF-8. Malformed UTF-8 becomes U+FFFD as Java does it. `Err` is the message.
+pub fn url_decode(s: &str) -> Result<String, String> {
+    const PREFIX: &str = "URLDecoder: Illegal hex characters in escape (%) pattern - ";
+    let u: Vec<u16> = s.encode_utf16().collect();
+    let digit = |unit: u16| char::from_u32(unit as u32).and_then(|c| java_digit(c, 16));
+    let (mut out, mut i) = (String::with_capacity(s.len()), 0);
+    while i < u.len() {
+        match u[i] {
+            0x2b => {
+                out.push(' ');
+                i += 1;
+            }
+            0x25 => {
+                let mut bytes = vec![];
+                while i + 2 < u.len() && u[i] == 0x25 {
+                    let (a, b) = (u[i + 1], u[i + 2]);
+                    let fail = |at: usize| {
+                        let text: String = char::decode_utf16([a, b])
+                            .map(|r| r.unwrap_or('?'))
+                            .collect();
+                        format!("{PREFIX}Error at index {at} in: \"{text}\"")
+                    };
+                    let v = match a {
+                        0x2d | 0x2b => {
+                            let d = digit(b).ok_or_else(|| fail(1))? as i32;
+                            if a == 0x2d { -d } else { d }
+                        }
+                        _ if a < 0x30 => return Err(fail(0)),
+                        _ => {
+                            let hi = digit(a).ok_or_else(|| fail(0))?;
+                            (hi * 16 + digit(b).ok_or_else(|| fail(1))?) as i32
+                        }
+                    };
+                    if v < 0 {
+                        return Err(format!("{PREFIX}negative value"));
+                    }
+                    bytes.push(v as u8);
+                    i += 3;
+                }
+                if i < u.len() && u[i] == 0x25 {
+                    return Err("URLDecoder: Incomplete trailing escape (%) pattern".into());
+                }
+                out.push_str(&java_utf8_lossy(&bytes));
+            }
+            _ => {
+                // Copy the run of plain chars up to the next '+' or '%'.
+                let end = u[i..]
+                    .iter()
+                    .position(|&c| c == 0x2b || c == 0x25)
+                    .map_or(u.len(), |k| i + k);
+                out.extend(char::decode_utf16(u[i..end].iter().copied()).map(|r| r.unwrap_or('?')));
+                i = end;
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// `new String(bytes, UTF_8)` (JDK 21 `String.decodeUTF8_UTF16`): unlike Rust's lossy decoding,
+/// an encoded surrogate (`ED A0 80`) is one U+FFFD, and a truncated sequence at the end is one
+/// U+FFFD even where Unicode's "maximal subpart" gives more (`ED BF` is one, not two).
+pub fn java_utf8_lossy(src: &[u8]) -> String {
+    const REPL: char = '\u{fffd}';
+    let cont = |b: u8| b & 0xc0 == 0x80;
+    let (mut out, mut sp, sl) = (String::with_capacity(src.len()), 0, src.len());
+    while sp < sl {
+        let b1 = src[sp];
+        sp += 1;
+        match b1 {
+            0..=0x7f => out.push(b1 as char),
+            0xc2..=0xdf => {
+                if sp == sl {
+                    out.push(REPL);
+                    break;
+                }
+                if cont(src[sp]) {
+                    out.extend(char::from_u32(
+                        (b1 as u32 & 0x1f) << 6 | (src[sp] as u32 & 0x3f),
+                    ));
+                    sp += 1;
+                } else {
+                    out.push(REPL);
+                }
+            }
+            0xe0..=0xef => {
+                let bad2 = |b2: u8| (b1 == 0xe0 && b2 & 0xe0 == 0x80) || !cont(b2);
+                if sp + 1 < sl {
+                    let (b2, b3) = (src[sp], src[sp + 1]);
+                    let c = (b1 as u32 & 0xf) << 12 | (b2 as u32 & 0x3f) << 6 | (b3 as u32 & 0x3f);
+                    if bad2(b2) {
+                        out.push(REPL);
+                    } else if !cont(b3) {
+                        out.push(REPL);
+                        sp += 1;
+                    } else {
+                        // A surrogate fails from_u32: one U+FFFD for all three bytes.
+                        out.push(char::from_u32(c).unwrap_or(REPL));
+                        sp += 2;
+                    }
+                    continue;
+                }
+                out.push(REPL);
+                if !(sp < sl && bad2(src[sp])) {
+                    break;
+                }
+            }
+            0xf0..=0xf7 => {
+                let bad2 = |b2: u8| {
+                    b1 > 0xf4
+                        || (b1 == 0xf0 && !(0x90..=0xbf).contains(&b2))
+                        || (b1 == 0xf4 && b2 & 0xf0 != 0x80)
+                        || !cont(b2)
+                };
+                if sp + 2 < sl {
+                    let (b2, b3, b4) = (src[sp], src[sp + 1], src[sp + 2]);
+                    let uc = (b1 as u32 & 0x7) << 18
+                        | (b2 as u32 & 0x3f) << 12
+                        | (b3 as u32 & 0x3f) << 6
+                        | (b4 as u32 & 0x3f);
+                    if !cont(b2) || !cont(b3) || !cont(b4) || !(0x10000..=0x10ffff).contains(&uc) {
+                        out.push(REPL);
+                        // malformed4: skip 1, 2 or 3 bytes in all.
+                        sp += if bad2(b2) {
+                            0
+                        } else if !cont(b3) {
+                            1
+                        } else {
+                            2
+                        };
+                    } else {
+                        out.extend(char::from_u32(uc));
+                        sp += 3;
+                    }
+                    continue;
+                }
+                out.push(REPL);
+                if b1 > 0xf4 || (sp < sl && bad2(src[sp])) {
+                    continue;
+                }
+                sp += 1;
+                if !(sp < sl && !cont(src[sp])) {
+                    break;
+                }
+            }
+            _ => out.push(REPL),
+        }
+    }
+    out
+}
+
+/// `UnixFileSystem.normalize`: runs of '/' collapsed, a trailing '/' dropped (but "/" kept).
+fn normalize_path(p: &str) -> String {
+    let mut out = String::with_capacity(p.len());
+    for c in p.chars() {
+        if !(c == '/' && out.ends_with('/')) {
+            out.push(c);
+        }
+    }
+    if out.len() > 1 && out.ends_with('/') {
+        out.pop();
+    }
+    out
+}
+
+/// `new File(parent, child).getPath()` on Unix; `None` is a null parent, `""` resolves
+/// against "/".
+pub fn file_path(parent: Option<&str>, child: &str) -> String {
+    let child = normalize_path(child);
+    let parent = match parent {
+        None => return child,
+        Some("") => "/".to_string(),
+        Some(p) => normalize_path(p),
+    };
+    if child.is_empty() {
+        return parent;
+    }
+    // UnixFileSystem.resolve: both are normal, so only "/" ends and only child may start with '/'.
+    let mut joined = format!(
+        "{}/{}",
+        parent.trim_end_matches('/'),
+        child.trim_start_matches('/')
+    );
+    if joined.len() > 1 && joined.ends_with('/') {
+        joined.pop();
+    }
+    joined
+}
+
+/// `new File(path).getName()` on Unix: what follows the last '/' of the normal path.
+pub fn file_name(path: &str) -> String {
+    let p = normalize_path(path);
+    p.rsplit_once('/')
+        .map_or(p.as_str(), |(_, n)| n)
+        .to_string()
 }
 
 #[cfg(test)]
@@ -274,5 +542,212 @@ mod tests {
         ] {
             assert_eq!(hashmap_first(&keys(ks)).unwrap().0, first, "{ks:?}");
         }
+    }
+    #[test]
+    fn base64_as_jdk21() {
+        // From java.util.Base64.getDecoder().decode(String) on JDK 21.0.9.
+        for (s, want) in [
+            ("", Ok(&b""[..])),
+            ("AA", Ok(&b"\0"[..])),
+            ("AA==", Ok(b"\0")),
+            ("AAA=", Ok(b"\0\0")),
+            ("Zm9vYmE", Ok(b"fooba")),
+            ("Zm9vYg==", Ok(b"foob")),
+            ("ABC=", Ok(b"\0\x10")),
+            (
+                "A",
+                Err("Input byte[] should at least have 2 bytes for base64 bytes"),
+            ),
+            (
+                "\u{e9}",
+                Err("Input byte[] should at least have 2 bytes for base64 bytes"),
+            ),
+            ("==", Err("Input byte array has wrong 4-byte ending unit")),
+            ("AA=", Err("Input byte array has wrong 4-byte ending unit")),
+            ("AA=A", Err("Input byte array has wrong 4-byte ending unit")),
+            (
+                "AAAAAAAA==",
+                Err("Input byte array has wrong 4-byte ending unit"),
+            ),
+            ("A===", Err("Last unit does not have enough valid bits")),
+            (
+                "AA==AAAA",
+                Err("Input byte array has incorrect ending byte at 4"),
+            ),
+            (
+                "Zm9vYg===",
+                Err("Input byte array has incorrect ending byte at 8"),
+            ),
+            ("Zm9v\n", Err("Illegal base64 character a")),
+            ("Zm-_", Err("Illegal base64 character 2d")),
+            ("QQ\u{ff}\u{ff}", Err("Illegal base64 character -1")),
+            // getBytes(ISO_8859_1): one '?' per char above U+00FF, a surrogate pair included.
+            ("Zm9v\u{1f600}", Err("Illegal base64 character 3f")),
+        ] {
+            assert_eq!(
+                base64_decode(s),
+                want.map(<[u8]>::to_vec).map_err(String::from),
+                "{s:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn url_decode_as_jdk21() {
+        // From java.net.URLDecoder.decode(s, "utf-8") on JDK 21.0.9.
+        const HEX: &str = "URLDecoder: Illegal hex characters in escape (%) pattern - ";
+        const TRAIL: &str = "URLDecoder: Incomplete trailing escape (%) pattern";
+        for (s, want) in [
+            ("a+b%20c", Ok("a b c")),
+            ("%e2%82%ac\u{20ac}", Ok("\u{20ac}\u{20ac}")),
+            ("%-0%+4", Ok("\0\u{4}")),
+            ("%\u{663}\u{663}%\u{ff26}f", Ok("3\u{fffd}")),
+            ("%ff%c0%af", Ok("\u{fffd}\u{fffd}\u{fffd}")),
+            // Java, not Unicode maximal subparts: an encoded surrogate is one U+FFFD,
+            // so is a truncated tail.
+            ("%ed%a0%80", Ok("\u{fffd}")),
+            ("%ed%bf", Ok("\u{fffd}")),
+            ("%f0%90%80", Ok("\u{fffd}")),
+            ("%f4%90%80%80", Ok("\u{fffd}\u{fffd}\u{fffd}\u{fffd}")),
+            ("%e2%82", Ok("\u{fffd}")),
+            ("%", Err(TRAIL.to_string())),
+            ("%41%4", Err(TRAIL.to_string())),
+            ("%41%", Err(TRAIL.to_string())),
+            ("%-1", Err(format!("{HEX}negative value"))),
+            ("%g1", Err(format!("{HEX}Error at index 0 in: \"g1\""))),
+            ("%1g", Err(format!("{HEX}Error at index 1 in: \"1g\""))),
+            ("%-+", Err(format!("{HEX}Error at index 1 in: \"-+\""))),
+            (
+                "%a\u{1f600}",
+                Err(format!("{HEX}Error at index 1 in: \"a?\"")),
+            ),
+            (
+                "%\u{1f600}",
+                Err(format!("{HEX}Error at index 0 in: \"\u{1f600}\"")),
+            ),
+        ] {
+            assert_eq!(url_decode(s), want.map(String::from), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn files_as_jdk21() {
+        // From new File(parent, child).getPath() and new File(path).getName() on JDK 21.0.9.
+        for (parent, child, path) in [
+            (None, "//a//", "/a"),
+            (None, "", ""),
+            (None, "///", "/"),
+            (Some(""), "", "/"),
+            (Some(""), "a", "/a"),
+            (Some(""), "/a/", "/a"),
+            (Some("/"), "/", "/"),
+            (Some("/"), "a", "/a"),
+            (Some("a"), "", "a"),
+            (Some("a"), "/", "a"),
+            (Some("a/"), "//b", "a/b"),
+            (Some("///a///b///"), "x//y/", "/a/b/x/y"),
+            (Some("//"), "", "/"),
+        ] {
+            assert_eq!(file_path(parent, child), path, "{parent:?} {child:?}");
+        }
+        for (path, name) in [
+            ("/a/b.txt", "b.txt"),
+            ("a/b/", "b"),
+            ("/", ""),
+            ("", ""),
+            ("x", "x"),
+        ] {
+            assert_eq!(file_name(path), name, "{path:?}");
+        }
+    }
+}
+
+/// `File.getCanonicalFile` on Unix for an absolute path: symbolic links resolved on the longest
+/// prefix that exists, then `.` and `..` collapsed in what follows. `None` where Java throws.
+fn canonical(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    let parts: Vec<_> = path.components().collect();
+    // The longest prefix that resolves, then the rest collapsed.
+    let (n, resolved) = (1..=parts.len()).rev().find_map(|n| {
+        let prefix: std::path::PathBuf = parts[..n].iter().collect();
+        std::fs::canonicalize(prefix).ok().map(|r| (n, r))
+    })?;
+    let mut out = resolved;
+    for part in &parts[n..] {
+        match part {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    Some(out)
+}
+
+/// `File.mkdirs`: unlike `create_dir_all`, a `..` after a missing folder is resolved against
+/// the canonical path, so `root/nodir/../..` creates nothing and fails.
+pub fn mkdirs(path: &std::path::Path) -> bool {
+    if path.exists() {
+        return false;
+    }
+    if std::fs::create_dir(path).is_ok() {
+        return true;
+    }
+    let Some(canon) = canonical(path) else {
+        return false;
+    };
+    match canon.parent() {
+        Some(parent) => (mkdirs(parent) || parent.exists()) && std::fs::create_dir(&canon).is_ok(),
+        None => false,
+    }
+}
+
+#[cfg(test)]
+mod mkdirs_tests {
+    #[test]
+    fn mkdirs_as_java() {
+        // From JDK 21: File.mkdirs on these paths, in order, under a folder holding root/a.
+        let t = tempfile_dir();
+        std::fs::create_dir_all(t.join("root/a")).unwrap();
+        let made: Vec<bool> = [
+            "root/nodir/../..",
+            "root/a/b/../c",
+            "root/x/y",
+            "root/a/..",
+            "root/nodir/../q",
+        ]
+        .iter()
+        .map(|p| super::mkdirs(&t.join(p)))
+        .collect();
+        assert_eq!(made, [false, true, true, false, true]);
+        let mut all: Vec<String> = walk(&t, &t);
+        all.sort();
+        assert_eq!(
+            all,
+            ["root", "root/a", "root/a/c", "root/q", "root/x", "root/x/y"]
+        );
+        std::fs::remove_dir_all(&t).unwrap();
+    }
+
+    fn tempfile_dir() -> std::path::PathBuf {
+        let t = std::env::temp_dir().join(format!("mkdirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&t);
+        std::fs::create_dir_all(&t).unwrap();
+        std::fs::canonicalize(t).unwrap()
+    }
+
+    fn walk(base: &std::path::Path, dir: &std::path::Path) -> Vec<String> {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .flat_map(|e| {
+                let p = e.path();
+                let mut v = vec![p.strip_prefix(base).unwrap().display().to_string()];
+                if p.is_dir() {
+                    v.extend(walk(base, &p));
+                }
+                v
+            })
+            .collect()
     }
 }

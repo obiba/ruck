@@ -1,0 +1,24 @@
+recorded_path = "/r/session/2ed37a60-8e1a-49bb-8458-3cd500e669f0/_download?path=sub/dir/g.csv"
+[request]
+method = "GET"
+path = "/r/session/{{dsid}}/_download?path=sub/dir/g.csv"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+content-disposition = 'attachment; filename="g.csv"'
+content-type = "text/csv"
+expires = "0"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 200

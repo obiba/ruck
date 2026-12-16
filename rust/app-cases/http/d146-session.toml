@@ -1,0 +1,23 @@
+recorded_path = "/r/session/fc74ff8b-f293-4e88-8939-3bb4c42da7a5"
+[request]
+method = "DELETE"
+path = "/r/session/{{esid}}"
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 403

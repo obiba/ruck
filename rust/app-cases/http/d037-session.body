@@ -1,0 +1,1 @@
+{"id":"2","sessionId":"[..]","status":"FAILED","finished":true,"createdDate":"[..]","startDate":"[..]","endDate":"[..]","withError":true,"error":"Error in is(x) : async boom\n","withResult":false,"script":"Sys.sleep(0.5); stop('async boom')"}

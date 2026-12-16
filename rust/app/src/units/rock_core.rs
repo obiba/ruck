@@ -9,6 +9,8 @@ use axum::response::Response;
 use rock_core::auth::{self, Caller, Decision, ERROR_PAGE_HEADERS, SECURITY_HEADERS};
 use rock_core::{media, rserver, state};
 
+mod r;
+
 fn respond(
     status: StatusCode,
     headers: &[(&'static str, &'static str)],
@@ -37,6 +39,8 @@ struct Seen {
     authorization: Option<Vec<u8>>,
     accept: Option<String>,
     query: Option<String>,
+    content_type: Option<String>,
+    host: String,
     /// The full request URL Jetty prints on its error pages.
     url: String,
 }
@@ -64,6 +68,10 @@ impl Seen {
                 (!lines.is_empty()).then(|| lines.join(","))
             },
             query: req.uri().query().map(str::to_string),
+            content_type: h
+                .get(header::CONTENT_TYPE)
+                .map(|v| v.as_bytes().iter().map(|b| *b as char).collect()),
+            host: host.to_string(),
             url: format!("http://{host}{path}"),
         }
     }
@@ -215,14 +223,22 @@ fn error_message(
     caller: &Caller,
     seen: &Seen,
 ) -> Response {
+    error_message_args(status, key, message, vec![], caller, seen)
+}
+
+fn error_message_args(
+    status: u16,
+    key: &str,
+    message: Option<String>,
+    args: Vec<String>,
+    caller: &Caller,
+    seen: &Seen,
+) -> Response {
     let Ok(ct) = media::negotiate(seen.accept.as_deref(), &[], media::Body::Json) else {
         return mvc_error(StatusCode::INTERNAL_SERVER_ERROR, &[], caller, seen);
     };
     let body = serde_json::to_string(&rock_core::models::ErrorMessage::new(
-        status,
-        key,
-        message,
-        vec![],
+        status, key, message, args,
     ))
     .unwrap_or_default();
     respond(
@@ -235,8 +251,12 @@ fn error_message(
 
 /// An R operation's failure, through Rock's controller advice.
 fn r_error(e: &rserver::ROpError, caller: &Caller, seen: &Seen) -> Response {
-    let (status, key, message) = e.advice();
-    error_message(status, key, message, caller, seen)
+    match e.advice() {
+        Some((status, key, message, args)) => {
+            error_message_args(status, key, message, args, caller, seen)
+        }
+        None => mvc_error(StatusCode::INTERNAL_SERVER_ERROR, &[], caller, seen),
+    }
 }
 
 /// Runs blocking R work (sockets, processes, files) off the async workers.
@@ -247,12 +267,17 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 
 /// RServerController's JSON answers: RServerInfo, negotiated after the handler ran.
 fn server_info(info: rock_core::models::RServerInfo, caller: &Caller, seen: &Seen) -> Response {
+    json_body(&info, caller, seen)
+}
+
+/// A JSON body Jackson writes, its type negotiated after the handler ran.
+fn json_body(value: &impl serde::Serialize, caller: &Caller, seen: &Seen) -> Response {
     match media::negotiate(seen.accept.as_deref(), &[], media::Body::Json) {
         Ok(ct) => respond(
             StatusCode::OK,
             SECURITY_HEADERS,
             Some(&jetty_content_type(&ct)),
-            serde_json::to_string(&info).unwrap_or_default(),
+            serde_json::to_string(value).unwrap_or_default(),
         ),
         Err(e) => not_negotiated(e, "application/json, application/*+json", caller, seen),
     }
@@ -301,12 +326,29 @@ async fn filter(seen: &Seen) -> Result<Caller, Response> {
 }
 
 /// `route` is the route as wired (`GET /users/{id}`, or `*`), `params` its path parameters.
-pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
+pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     let seen = Seen::of(&req);
     let caller = match filter(&seen).await {
         Ok(caller) => caller,
         Err(denied) => return denied,
     };
+    let body = req.into_body();
+    let (form, body) = match seen.content_type.as_deref() {
+        Some(ct)
+            if ct
+                .get(..10)
+                .is_some_and(|p| p.eq_ignore_ascii_case("multipart/")) =>
+        {
+            match r::parse_form(ct, body).await {
+                Ok(form) => (Some(form), Body::empty()),
+                Err(()) => return mvc_error(StatusCode::BAD_REQUEST, &[], &caller, &seen),
+            }
+        }
+        _ => (None, body),
+    };
+    if let Some(response) = r::handle(route, &params, &seen, &caller, form, body).await {
+        return response;
+    }
     match route {
         // ServiceController.home / info: NodeProperties.asJSON, `produces = application/json`.
         "GET /" | "GET /_info" => {

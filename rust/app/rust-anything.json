@@ -16,7 +16,20 @@
         "PUT /rserver",
         "DELETE /rserver",
         "GET /rserver/_log",
-        "GET /rserver/_version"
+        "GET /rserver/_version",
+        "GET /r/sessions",
+        "POST /r/sessions",
+        "DELETE /r/sessions",
+        "GET /r/session/{id}",
+        "DELETE /r/session/{id}",
+        "POST /r/session/{id}/_assign",
+        "POST /r/session/{id}/_eval",
+        "POST /r/session/{id}/_upload",
+        "GET /r/session/{id}/_download",
+        "GET /r/session/{id}/commands",
+        "GET /r/session/{id}/command/{cmdId}",
+        "DELETE /r/session/{id}/command/{cmdId}",
+        "GET /r/session/{id}/command/{cmdId}/result"
       ],
       "switch": "RUST_ANYTHING_UNIT_ROCK_CORE"
     }

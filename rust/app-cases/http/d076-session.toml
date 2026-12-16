@@ -1,0 +1,32 @@
+recorded_path = "/r/session/2ed37a60-8e1a-49bb-8458-3cd500e669f0/_upload"
+[request]
+method = "POST"
+path = "/r/session/{{dsid}}/_upload"
+body = """
+--B\r
+Content-Disposition: form-data; name="file"; filename="nob.txt"\r
+Content-Type: text/plain\r
+\r
+abc\r
+--B--\r
+"""
+
+[request.headers]
+Authorization = "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="
+Content-Type = "multipart/form-data"
+
+[response]
+status = 403
+literal = ["body"]
+optional_headers = []
+
+[response.headers]
+cache-control = "must-revalidate,no-cache,no-store"
+content-type = "text/html;charset=iso-8859-1"
+pragma = "no-cache"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"
+
+[flow]
+expect_status = 403

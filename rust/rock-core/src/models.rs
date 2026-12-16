@@ -73,6 +73,8 @@ pub struct RCommand {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     pub with_result: bool,
+    /// RServeCommand.getScript: the operation's text, written after the schema's properties.
+    pub script: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -164,11 +166,12 @@ mod tests {
             with_error: false,
             error: None,
             with_result: false,
+            script: "1+1".into(),
         };
         let json = serde_json::to_string(&c).unwrap();
         assert!(json.starts_with(r#"{"id":"1","sessionId":"s","status":"IN_PROGRESS","finished":false,"createdDate":"#), "{json}");
         assert!(
-            json.ends_with(r#".314Z","withError":false,"withResult":false}"#),
+            json.ends_with(r#".314Z","withError":false,"withResult":false,"script":"1+1"}"#),
             "{json}"
         );
     }

@@ -1,0 +1,1 @@
+{"id":"6","sessionId":"[..]","status":"FAILED","finished":true,"createdDate":"[..]","startDate":"[..]","endDate":"[..]","withError":true,"error":"Error in unserialize(w) : read error\n","withResult":false,"script":"w <- byte[3]"}

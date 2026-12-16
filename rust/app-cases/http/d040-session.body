@@ -1,0 +1,1 @@
+{"id":{"$flow_binding":"c3","type":"string"},"sessionId":"[..]","status":"IN_PROGRESS","finished":false,"createdDate":"[..]","startDate":"[..]","withError":false,"withResult":false,"script":"Sys.sleep(2); 1"}

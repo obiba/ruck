@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use axum::Router;
 use axum::extract::{Request, State};
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 
 use crate::original::{self, Original};
 
@@ -16,11 +16,118 @@ fn sent_to_original(unit: &str) -> bool {
     std::env::var(format!("RUST_ANYTHING_UNIT_{unit}")).is_ok_and(|v| v == "original")
 }
 
+/// The parameters of `route` (`/users/{id}`, `/users/id{id}`, `/files/{*rest}`) in `path`, percent-decoded; one
+/// whose escapes are not UTF-8 stays as sent.
+#[allow(dead_code)]
+pub(crate) fn path_params(route: &str, path: &str) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    let mut segments = path.trim_start_matches('/').split('/');
+    for part in route.trim_start_matches('/').split('/') {
+        let segment = segments.next().unwrap_or_default();
+        let Some((prefix, name, suffix)) = param(part) else {
+            continue;
+        };
+        if let Some(name) = name.strip_prefix('*') {
+            let rest: Vec<&str> = std::iter::once(segment).chain(segments.by_ref()).collect();
+            let rest = rest.join("/");
+            out.insert(
+                name.to_string(),
+                decode(rest.strip_prefix(&prefix).unwrap_or(&rest)),
+            );
+            break;
+        }
+        let value = segment
+            .strip_prefix(&prefix)
+            .and_then(|v| v.strip_suffix(&suffix))
+            .unwrap_or(segment);
+        out.insert(name.to_string(), decode(value));
+    }
+    out
+}
+
+#[allow(dead_code)]
+fn param(part: &str) -> Option<(String, &str, String)> {
+    let unescape = |text: &str| text.replace("{{", "{").replace("}}", "}");
+    let mut at = 0;
+    while let Some(i) = part[at..].find('{').map(|i| at + i) {
+        if part[i..].starts_with("{{") {
+            at = i + 2;
+            continue;
+        }
+        let end = i + part[i..].find('}')?;
+        return Some((
+            unescape(&part[..i]),
+            &part[i + 1..end],
+            unescape(&part[end + 1..]),
+        ));
+    }
+    None
+}
+
+#[allow(dead_code)]
+fn decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |at: usize| bytes.get(at).and_then(|b| char::from(*b).to_digit(16));
+        if bytes[i] == b'%'
+            && let (Some(high), Some(low)) = (hex(i + 1), hex(i + 2))
+        {
+            out.push((high * 16 + low) as u8);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
+}
+
 pub fn router() -> Router<Original> {
     Router::new()
         .route("/", get(route_0).fallback(original::proxy))
         .route("/_check", get(route_2).fallback(original::proxy))
         .route("/_info", get(route_1).fallback(original::proxy))
+        .route(
+            "/r/session/{id}",
+            get(route_11).delete(route_12).fallback(original::proxy),
+        )
+        .route(
+            "/r/session/{id}/_assign",
+            post(route_13).fallback(original::proxy),
+        )
+        .route(
+            "/r/session/{id}/_download",
+            get(route_16).fallback(original::proxy),
+        )
+        .route(
+            "/r/session/{id}/_eval",
+            post(route_14).fallback(original::proxy),
+        )
+        .route(
+            "/r/session/{id}/_upload",
+            post(route_15).fallback(original::proxy),
+        )
+        .route(
+            "/r/session/{id}/command/{cmdId}",
+            get(route_18).delete(route_19).fallback(original::proxy),
+        )
+        .route(
+            "/r/session/{id}/command/{cmdId}/result",
+            get(route_20).fallback(original::proxy),
+        )
+        .route(
+            "/r/session/{id}/commands",
+            get(route_17).fallback(original::proxy),
+        )
+        .route(
+            "/r/sessions",
+            get(route_8)
+                .post(route_9)
+                .delete(route_10)
+                .fallback(original::proxy),
+        )
         .route(
             "/rserver",
             get(route_3)
@@ -87,4 +194,145 @@ async fn route_7(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     rock_core::handle("GET /rserver/_version", HashMap::new(), req).await
+}
+
+async fn route_8(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle("GET /r/sessions", HashMap::new(), req).await
+}
+
+async fn route_9(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle("POST /r/sessions", HashMap::new(), req).await
+}
+
+async fn route_10(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle("DELETE /r/sessions", HashMap::new(), req).await
+}
+
+async fn route_11(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "GET /r/session/{id}",
+        path_params("/r/session/{id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_12(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "DELETE /r/session/{id}",
+        path_params("/r/session/{id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_13(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "POST /r/session/{id}/_assign",
+        path_params("/r/session/{id}/_assign", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_14(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "POST /r/session/{id}/_eval",
+        path_params("/r/session/{id}/_eval", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_15(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "POST /r/session/{id}/_upload",
+        path_params("/r/session/{id}/_upload", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_16(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "GET /r/session/{id}/_download",
+        path_params("/r/session/{id}/_download", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_17(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "GET /r/session/{id}/commands",
+        path_params("/r/session/{id}/commands", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_18(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "GET /r/session/{id}/command/{cmdId}",
+        path_params("/r/session/{id}/command/{cmdId}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_19(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "DELETE /r/session/{id}/command/{cmdId}",
+        path_params("/r/session/{id}/command/{cmdId}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_20(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("ROCK_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    rock_core::handle(
+        "GET /r/session/{id}/command/{cmdId}/result",
+        path_params("/r/session/{id}/command/{cmdId}/result", req.uri().path()),
+        req,
+    )
+    .await
 }

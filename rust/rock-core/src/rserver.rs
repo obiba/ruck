@@ -11,7 +11,7 @@ use indexmap::IndexMap;
 use rserve::{Connection, Rexp, Value};
 
 use crate::java;
-use crate::models::{RServerInfo, Sessions, System};
+use crate::models::{RServerInfo, System};
 
 /// Why an R operation failed, as the Java exception that reaches Rock's controller advice.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,18 +28,55 @@ pub enum ROpError {
     Evaluation(String),
     /// NoSuchElementException (no result, or not a raw one): 404 with an ErrorMessage.
     NoSuchElement,
+    /// IllegalArgumentException (bad base64, bad paths, bad booleans): 400.
+    IllegalArgument(String),
+    /// RSessionNotFoundException: 404, the id as the message's argument.
+    SessionNotFound(String),
+    /// NoSuchRCommandException: 404, the id as the message's argument.
+    CommandNotFound(String),
+    /// AccessDeniedException thrown by a controller: 403 with an ErrorMessage.
+    AccessDenied(&'static str),
+    /// Jetty's query decoding failure (`400: Bad query`), under its exception's key.
+    BadQuery(&'static str, String),
+    /// An exception no advice handles (a NullPointerException…): Spring's 500, sent to `/error`.
+    Unhandled,
 }
 
 impl ROpError {
     /// (HTTP status, ExceptionErrorMessage key, message) from Rock's RSessionAdvice.
-    pub fn advice(&self) -> (u16, &'static str, Option<String>) {
+    /// `None` for an exception no advice handles.
+    pub fn advice(&self) -> Option<(u16, &'static str, Option<String>, Vec<String>)> {
+        let some = |status, key, m: &String| Some((status, key, Some(m.clone()), vec![]));
         match self {
-            ROpError::Rserve(m) => (500, "RserveException", Some(m.clone())),
-            ROpError::NumberFormat(m) => (400, "NumberFormatException", Some(m.clone())),
-            ROpError::Runtime(m) => (500, "RRuntimeException", Some(m.clone())),
-            ROpError::Evaluation(m) => (400, "REvaluationRuntimeException", Some(m.clone())),
-            ROpError::NoSuchElement => (404, "NoSuchElementException", None),
+            ROpError::Rserve(m) => some(500, "RserveException", m),
+            ROpError::NumberFormat(m) => some(400, "NumberFormatException", m),
+            ROpError::Runtime(m) => some(500, "RRuntimeException", m),
+            ROpError::Evaluation(m) => some(400, "REvaluationRuntimeException", m),
+            ROpError::NoSuchElement => Some((404, "NoSuchElementException", None, vec![])),
+            ROpError::IllegalArgument(m) => some(400, "IllegalArgumentException", m),
+            ROpError::SessionNotFound(id) => Some((
+                404,
+                "RSessionNotFoundException",
+                Some(format!("No such R session: {id}")),
+                vec![id.clone()],
+            )),
+            ROpError::CommandNotFound(id) => Some((
+                404,
+                "NoSuchRCommandException",
+                Some(format!("No such R command with ID: {id}")),
+                vec![id.clone()],
+            )),
+            ROpError::AccessDenied(m) => {
+                Some((403, "AccessDeniedException", Some(m.to_string()), vec![]))
+            }
+            ROpError::BadQuery(key, m) => some(400, key, m),
+            ROpError::Unhandled => None,
         }
+    }
+
+    /// Throwable.getMessage, as a failed command records it.
+    pub fn message(&self) -> Option<String> {
+        self.advice().and_then(|(_, _, m, _)| m)
     }
 }
 
@@ -200,9 +237,19 @@ pub fn encoding() -> String {
 
 /// RServerService.newRConnection: connect, log in when required, set the string encoding.
 pub fn connect() -> Result<Connection, ConnectError> {
+    open(true)
+}
+
+/// RSessionService.newRConnection's connection: it never logs in (Rock's call is commented out).
+pub fn connect_session() -> Result<Connection, ConnectError> {
+    open(false)
+}
+
+fn open(login: bool) -> Result<Connection, ConnectError> {
     let port = CONF.port()?;
     let mut c = Connection::connect("127.0.0.1", port)?;
-    if c.need_login()
+    if login
+        && c.need_login()
         && let Some((user, password)) = CONF.login()
     {
         c.login(&user, &password)?;
@@ -337,7 +384,8 @@ fn do_start() {
 }
 
 fn do_stop() {
-    // ponytail: R sessions live in the Java Rock until wave 4; closeAllRSessions goes here then.
+    eprintln!("Closing all R sessions...");
+    crate::sessions::close_all();
     if let Ok(mut c) = connect() {
         let _ = c.shutdown();
     }
@@ -567,8 +615,7 @@ pub fn info() -> RServerInfo {
         encoding: encoding(),
         tags: config.node.tags.clone(),
         running,
-        // ponytail: sessions are counted by the Java Rock until wave 4.
-        sessions: Sessions { total: 0, busy: 0 },
+        sessions: crate::sessions::counts(),
         system,
     }
 }

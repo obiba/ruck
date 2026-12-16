@@ -18,8 +18,12 @@ async fn main() {
         .await
         .expect("starting Rserve");
     rock_core::rserver::spawn_auto_restart();
+    rock_core::sessions::spawn_expiry();
     let original = original::Original::start().await;
-    let app = units::router().with_state(original.clone());
+    // Uploads up to Rock's 5 GB (spring.servlet.multipart.max-file-size): no axum body limit.
+    let app = units::router()
+        .with_state(original.clone())
+        .layer(axum::extract::DefaultBodyLimit::disable());
     // server.port: `--server.port=`, application.yml, else 8085 (ADR-010).
     let port = rock_core::state().config.port;
     let listener = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port)))

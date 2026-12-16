@@ -1,0 +1,4 @@
+HTTP ERROR 403 Forbidden
+URI: http://[..]/r/session/[..]/_assign?s=v&async=true
+STATUS: 403
+MESSAGE: Forbidden

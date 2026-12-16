@@ -2,9 +2,11 @@ pub mod auth;
 pub mod config;
 pub mod java;
 pub mod media;
+pub mod mime;
 pub mod models;
 pub mod port;
 pub mod rserver;
+pub mod sessions;
 
 use std::sync::OnceLock;
 

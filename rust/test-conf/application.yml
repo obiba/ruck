@@ -41,6 +41,10 @@ security:
     - id: user
       secret: password
       roles: user
+    # administrator and manager: may manage others' R sessions
+    - id: boss
+      secret: password
+      roles: administrator, manager
     # hashed secrets (Spring Security 7.2.0 encoders, password "password"), see research/spring-vectors
     - id: bcrypt
       secret: '{bcrypt}$2a$10$pnpwD4DB/3U5hmb1h/HK0.KHQJXxkNCU7idpcXUPb9kAOQOXOfI7G'

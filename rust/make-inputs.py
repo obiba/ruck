@@ -172,7 +172,162 @@ case("c04-manager-list", "GET", "/r/sessions", MANAGER, status=200, refs={"/0/id
 case("c05-delete-all", "DELETE", "/r/sessions", ADMIN, status=204)
 case("c06-user-gone", "GET", U, USER, status=404)
 
+
+# --- wave 4: session routes in depth (one admin session D, one user session E)
+D, E = "/r/session/{{dsid}}", "/r/session/{{esid}}"
+X = {**ADMIN, **RS}
+BOSS = auth("boss")
+def part(disp, content="abc", ctype=None):
+    return "--B\r\nContent-Disposition: " + disp + ("\r\nContent-Type: " + ctype if ctype else "") + "\r\n\r\n" + content + "\r\n"
+END = "--B--\r\n"
+F = lambda fn: part(f'form-data; name="file"; filename="{fn}"', "abc", "text/plain")
+def mp(name="file", filename="f.txt", content="abc\n", ctype="text/plain"):
+    disp = f'form-data; name="{name}"' + (f'; filename="{filename}"' if filename is not None else "")
+    return ("--B\r\nContent-Disposition: " + disp + "\r\nContent-Type: " + ctype + "\r\n\r\n" + content + "\r\n--B--\r\n")
+MP = {**ADMIN, "Content-Type": "multipart/form-data; boundary=B"}
+for i, (m, path, h, body, st, cap) in enumerate([
+    ("POST", "/r/sessions", MANAGER, None, 403, None),
+    ("POST", "/r/sessions", ADMIN, None, 201, {"dsid": "/id"}),
+    ("GET", "/rserver", ADMIN, None, 200, None),
+    ("GET", D, {**ADMIN, "Accept": "text/plain"}, None, 403, None),
+    ("GET", D + "/", ADMIN, None, 403, None),
+    ("GET", "/r/sessions/", ADMIN, None, 403, None),
+    ("GET", "/r/sessions?subject=user", ADMIN, None, 200, None),
+    ("GET", "/r/sessions?subject=administrator", USER, None, 200, None),
+    ("GET", "/r/session/nope/_eval", ADMIN, None, 403, None),
+    ("POST", "/r/session/nope/_eval", {**X, **J}, "1", 404, None),
+    ("POST", "/r/session/no%20pe/commands", ADMIN, None, 403, None),
+    ("GET", "/r/session/no%20pe/commands", ADMIN, None, 404, None),
+    ("POST", D + "/_eval", X, "1+1", 200, None),
+    ("POST", D + "/_eval", {**X, "Accept": "*/*"}, "1+1", 200, None),
+    ("POST", D + "/_eval", {**X, "Accept": "application/*"}, "1+1", 200, None),
+    ("POST", D + "/_eval", {**X, "Accept": "text/plain"}, "1+1", 403, None),
+    ("POST", D + "/_eval", {**X, "Accept": "application/json, application/octet-stream;q=0.5"}, "1+1", 200, None),
+    ("POST", D + "/_eval", {**ADMIN, **J, "Content-Type": "text/plain"}, "1+1", 403, None),
+    ("POST", D + "/_eval", {**ADMIN, **J}, "1+1", 403, None),
+    ("POST", D + "/_eval", {**ADMIN, **J, "Content-Type": "application/x-rscript; charset=ISO-8859-1"}, "'é'", 200, None),
+    ("POST", D + "/_eval", {**ADMIN, **J, "Content-Type": "application/x-rscript; charset=bogus"}, "1", 403, None),
+    ("POST", D + "/_eval", {**X, **J}, "", 403, None),
+    ("POST", D + "/_eval", {**X, **J}, "'{}'", 200, None),
+    ("POST", D + "/_eval", {**X, **J}, "list()", 200, None),
+    ("POST", D + "/_eval", {**X, **J}, "NULL", 200, None),
+    ("POST", D + "/_eval", {**X, **J}, "function(x) x", 200, None),
+    ("POST", D + "/_eval", {**X, **O}, "stop('raw boom')", 403, None),
+    ("POST", D + "/_eval?async=yes", {**X, **O}, "Sys.sleep(0.5); 6*7", 201, {"c1": "/id"}),
+    ("GET", D + "/command/{{c1}}/result?wait=1", ADMIN, None, 200, None),
+    ("GET", D + "/command/{{c1}}", ADMIN, None, 404, None),
+    ("POST", D + "/_eval?async=x", {**X, **J}, "1", 400, None),
+    ("POST", D + "/_eval?async=x&async=true", {**X, **J}, "1", 400, None),
+    ("POST", D + "/_eval?async=&async=true", {**X, **J}, "1", 400, None),
+    ("POST", D + "/_eval?async=%20", {**X, **J}, "1", 400, None),
+    ("POST", D + "/_eval", {**X, **J}, ".info", 200, None),
+    ("POST", D + "/_eval?async=TRUE&async=x", {**X, **J}, "Sys.sleep(0.5); stop('async boom')", 201, {"c2": "/id"}),
+    ("GET", D + "/command/{{c2}}/result?wait=on&rm=off", {**ADMIN, **J}, None, 204, None),
+    ("GET", D + "/command/{{c2}}", ADMIN, None, 200, None),
+    ("GET", D + "/command/{{c2}}/result", {**ADMIN, "Content-Type": "text/plain"}, None, 403, None),
+    ("GET", D + "/command/{{c2}}/result?rm=0", {**ADMIN, "Accept": "text/plain"}, None, 204, None),
+    ("POST", D + "/_eval?async=true", {**X, **J}, "Sys.sleep(2); 1", 201, {"c3": "/id"}),
+    ("GET", D + "/command/{{c3}}/result", ADMIN, None, 204, None),
+    ("GET", D, ADMIN, None, 200, None),
+    ("GET", D + "/commands", ADMIN, None, 200, None),
+    ("GET", D + "/command/{{c3}}/result?wait=true", {**ADMIN, **J}, None, 200, None),
+    ("POST", D + "/_assign?s=v&async=true", X, "{Sys.sleep(0.5); 1:3}", 201, {"c4": "/id"}),
+    ("GET", D + "/command/{{c4}}/result?wait=true", ADMIN, None, 204, None),
+    ("POST", D + "/_assign?s=v&async=true", {**X, "Accept": "text/plain"}, "1:3", 403, None),
+    ("GET", D + "/command/5/result?wait=true&rm=false", ADMIN, None, 204, None),
+    ("GET", D + "/commands", ADMIN, None, 200, None),
+    ("DELETE", D + "/command/99", ADMIN, None, 404, None),
+    ("POST", D + "/_assign?s=", X, "1", 400, None),
+    ("POST", D + "/_assign?s=a&s=b", X, "1", 200, None),
+    ("POST", D + "/_eval", {**X, **J}, "exists('a,b')", 200, None),
+    ("POST", D + "/_assign?s=q'", X, "1", 500, None),
+    ("POST", D + "/_assign?s=w", {**X, "Content-Type": "application/x-rdata"}, "@@@", 400, None),
+    ("POST", D + "/_assign?s=w", {**X, "Content-Type": "application/x-rdata"}, "QQ", 400, None),
+    ("POST", D + "/_assign?s=w", {**X, "Content-Type": "application/x-rdata"}, "Q", 400, None),
+    ("POST", D + "/_assign?s=w", {**X, "Content-Type": "application/x-rdata"}, "QQ=x", 400, None),
+    ("POST", D + "/_assign?s=w&async=true", {**X, "Content-Type": "application/x-rdata", "Accept": "text/plain"}, "QUJD", 403, None),
+    ("GET", D + "/command/6/result?wait=true&rm=false", ADMIN, None, 204, None),
+    ("GET", D + "/command/6", ADMIN, None, 200, None),
+    ("POST", D + "/_assign?s=k", {**ADMIN, "Content-Type": "application/x-rdata; charset=UTF-8"}, "QU\r\nJD\n", 400, None),
+    ("POST", "/r/session/nope/_assign?s=k", {**ADMIN, "Content-Type": "application/x-rdata"}, "@@", 400, None),
+    ("POST", "/r/session/nope/_assign?async=x", {**ADMIN, "Content-Type": "application/x-rdata"}, "QUJD", 403, None),
+    ("POST", D + "/_assign?s=w", {**X, "Content-Type": "text/plain"}, "1", 403, None),
+    ("POST", D + "/_upload", MP, mp(), 200, None),
+    ("POST", D + "/_upload", MP, part('form-data; name="path"', "fromform.txt") + F("f1.txt") + END, 200, None),
+    ("POST", D + "/_upload?path=q.txt", MP, part('form-data; name="path"', "fromform2.txt") + F("f2.txt") + END, 200, None),
+    ("POST", D + "/_upload", MP, F("C:\\\\dir\\\\ie.txt") + END, 200, None),
+    ("POST", D + "/_upload", MP, part("form-data; name=\"file\"; filename*=UTF-8''%C3%A9t%C3%A9.txt", "abc", "text/plain") + END, 200, None),
+    ("POST", D + "/_upload", MP, part('form-data; name="file"; filename="q\\"uote.txt"', "abc", "text/plain") + END, 200, None),
+    ("POST", D + "/_upload", MP, part('attachment; name=file; filename=bare.txt', "abc", "text/plain") + END, 200, None),
+    ("POST", D + "/_upload", MP, F("first.txt") + F("second.txt") + END, 200, None),
+    ("POST", D + "/_upload", MP, part('form-data; name="FILE"; filename="upper.txt"', "abc", "text/plain") + END, 403, None),
+    ("POST", D + "/_upload", MP, F("noend.txt"), 403, None),
+    ("POST", D + "/_upload", {**ADMIN, "Content-Type": "multipart/form-data"}, F("nob.txt") + END, 403, None),
+    ("POST", D + "/_upload", {**ADMIN, "Content-Type": "multipart/mixed; boundary=B"}, F("mixed.txt") + END, 403, None),
+    ("POST", D + "/_upload", MP, part('form-data; name="temp"', "true") + F("intemp.txt") + END, 200, None),
+    ("POST", "/r/session/nope/_upload?temp=x", MP, F("z.txt") + END, 400, None),
+    ("POST", "/r/session/nope/_upload?temp=x", MP, "garbage", 403, None),
+    ("GET", D, {**ADMIN, "Content-Type": "multipart/form-data; boundary=B"}, "garbage", 403, None),
+    ("GET", D + "?x=%zz", ADMIN, None, 200, None),
+    ("GET", "/r/sessions?subject=%zz", ADMIN, None, 400, None),
+    ("GET", D + "/command/zz/result?wait=x", ADMIN, None, 400, None),
+    ("POST", D + "/_upload", MP, mp(), 400, None),
+    ("POST", D + "/_upload?overwrite=true", MP, mp(content="new"), 200, None),
+    ("POST", D + "/_upload?path=sub/dir/g.csv", MP, mp(), 200, None),
+    ("POST", D + "/_upload?path=sub", MP, mp(), 400, None),
+    ("POST", D + "/_upload?path=../x.txt", MP, mp(), 400, None),
+    ("POST", D + "/_upload?path=%252e%252e/y.txt", MP, mp(), 400, None),
+    ("POST", D + "/_upload?path=%25zz", MP, mp(), 400, None),
+    ("POST", D + "/_upload?path=a%2Bb+c.txt", MP, mp(), 200, None),
+    ("POST", D + "/_upload?path=t.txt&temp=true", MP, mp(content="tmp"), 200, None),
+    ("POST", D + "/_upload?path=/abs.txt", MP, mp(), 200, None),
+    ("POST", D + "/_upload?path=nodir/../../escape.txt", MP, mp(), 400, None),
+    ("POST", D + "/_upload?path=nodir/../f.txt", MP, mp(content="clobbered"), 400, None),
+    ("POST", D + "/_upload?path=m/b/../c/x.txt", MP, mp(), 500, None),
+    ("POST", D + "/_upload?path=w1252.txt", {**ADMIN, "Content-Type": "multipart/form-data; boundary=B; charset=windows-1252"}, mp(), 200, None),
+    ("GET", D + "/command/1/result", {**ADMIN, "Content-Type": "application/octet-stream; charset=UTF-16"}, None, 404, None),
+    ("POST", D + "/_upload", MP, mp(name="other"), 403, None),
+    ("POST", D + "/_upload", MP, mp(filename=None), 403, None),
+    ("POST", D + "/_upload", MP, mp(filename="d/n.txt"), 200, None),
+    ("POST", D + "/_upload", MP, mp(filename=""), 400, None),
+    ("POST", D + "/_upload", {**ADMIN, "Content-Type": "text/plain"}, "x", 403, None),
+    ("POST", D + "/_upload", MP, "garbage", 403, None),
+    ("POST", D + "/_upload?temp=maybe", MP, mp(), 400, None),
+    ("POST", D + "/_eval", {**X, **J}, "list.files(recursive=TRUE, all.files=TRUE)", 200, None),
+    ("POST", D + "/_eval", {**X, **J}, "readLines(file.path(tempdir(), 't.txt'))", 200, None),
+    ("GET", D + "/_download?path=f.txt", ADMIN, None, 200, None),
+    ("GET", D + "/_download?path=sub/dir/g.csv", ADMIN, None, 200, None),
+    ("GET", D + "/_download?path=a%2Bb+c.txt", ADMIN, None, 200, None),
+    ("GET", D + "/_download?path=t.txt&temp=true", ADMIN, None, 200, None),
+    ("GET", D + "/_download", ADMIN, None, 403, None),
+    ("GET", D + "/_download?path=sub", ADMIN, None, 400, None),
+    ("GET", D + "/_download?path=../../../conf/application.yml", ADMIN, None, 400, None),
+    ("GET", D + "/_download?path=%25zz", ADMIN, None, 400, None),
+    ("GET", D + "/_download?path=abs.txt", ADMIN, None, 200, None),
+    *[c for n in ["x.json", "x.R", "X.TXT", "noext", "a.tar.gz", "p.html", "q.pdf", "%C3%A9.txt", "r.txt%23frag", "dot."]
+      for c in [("POST", D + "/_upload?path=" + n, MP, mp(), 200, None), ("GET", D + "/_download?path=" + n, ADMIN, None, 200, None)]],
+    ("POST", D + "/_eval", {**X, **J}, "quit()", 500, None),
+    ("POST", D + "/_eval", {**X, **J}, "1", 500, None),
+    ("POST", D + "/_upload?path=t2.txt&temp=true", MP, mp(), 500, None),
+    ("GET", D + "/commands", ADMIN, None, 200, None),
+    ("DELETE", D, ADMIN, None, 204, None),
+    ("POST", "/r/sessions", USER, None, 201, {"esid": "/id"}),
+    ("GET", E, ADMIN, None, 403, None),
+    ("GET", E, BOSS, None, 200, None),
+    ("DELETE", E, ADMIN, None, 403, None),
+    ("POST", E + "/_eval", {**X, **J}, "1", 200, None),
+    ("GET", E + "/commands", USER, None, 200, None),
+    ("GET", D, USER, None, 404, None),
+    ("DELETE", "/r/sessions", USER, None, 204, None),
+    ("GET", E, USER, None, 200, None),
+    ("POST", "/r/sessions", USER, None, 201, {"fsid": "/id"}),
+    ("DELETE", "/r/session/{{fsid}}", BOSS, None, 204, None),
+    ("DELETE", E, USER, None, 204, None),
+]):
+    case(f"d{i:03d}-session", m, path, h, body, status=st, capture=cap)
+
 # --- server stop/start last: they change the server's state
+case("a90-session-before-stop", "POST", "/r/sessions", ADMIN, status=201, capture={"zsid": "/id"})
 case("a91-stop", "DELETE", "/rserver", ADMIN, status=200)
 case("a92-status-stopped", "GET", "/rserver", ADMIN, status=200)
 case("a93-check-stopped", "GET", "/_check", status=503)
@@ -184,6 +339,7 @@ case("a93c-stop-again", "DELETE", "/rserver", MANAGER, status=200)
 case("a94-start", "PUT", "/rserver", ADMIN, status=200)
 case("a95-status-started", "GET", "/rserver", ADMIN, status=200)
 case("a96-check-started", "GET", "/_check", status=204)
+case("a98-session-after-restart", "GET", "/r/session/{{zsid}}", ADMIN, status=404)
 case("a97-version-started", "GET", "/rserver/_version", {**ADMIN, **O}, status=200)
 
 pathlib.Path(__file__).with_name("inputs.jsonl").write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in out))

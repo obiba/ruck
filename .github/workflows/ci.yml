@@ -25,12 +25,21 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
-      # The rserve crate's tests run a real Rserve
-      - name: Install build dependencies, R and Rserve
+      - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y rpm r-base-dev
-          sudo Rscript -e "install.packages('Rserve', repos = 'https://www.rforge.net/')"
+          sudo apt-get install -y rpm
+
+      # The rserve crate's tests run a real Rserve and compare R's serialization with
+      # crates/rserve/tests/java.txt, recorded with this R version.
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.6.2'
+          use-public-rspm: true
+
+      - name: Install Rserve
+        run: Rscript -e "install.packages('Rserve', repos = 'https://www.rforge.net/')"
 
       - name: Format
         run: cargo fmt --all --check

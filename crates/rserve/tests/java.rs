@@ -1,5 +1,5 @@
-//! Runs tests/exprs.txt and the same assign/file operations as research/rserve-probe/Probe.java
-//! against a real Rserve, and compares the dump line by line with tests/java.txt, which Rock's
+//! Runs tests/exprs.txt and the same assign/file operations as port/research/rserve-probe/Probe.java
+//! against a real Rserve, and compares the dump line by line with tests/java.txt (recorded with R 4.6.2: serialized functions differ between R versions), which Rock's
 //! REngine/Rserve 0.6-8.1 Java client produced. Needs R with the Rserve package.
 
 use std::process::{Command, Stdio};

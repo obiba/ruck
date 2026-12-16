@@ -76,5 +76,6 @@
     "GET /rust-anything-missing",
     "DELETE /rserver",
     "PUT /rserver"
-  ]
+  ],
+  "lifted": true
 }

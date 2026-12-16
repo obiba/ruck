@@ -1,0 +1,59 @@
+[[attest]]
+adr = "ADR-017"
+date = "2026-12-16"
+family = "export"
+reason = "Rock is a server, not a library: its only public static methods are Application.main and internal helpers (Resources, Roles); its API is HTTP."
+state = "unknown"
+obligations = 0
+unlisted = 0
+fingerprint = "7a2489e4c1982465"
+
+[[attest]]
+adr = "ADR-018"
+date = "2026-12-16"
+family = "command"
+reason = "One command, the server itself (bin/rock, Application.main); every recorded case runs it."
+state = "unknown"
+obligations = 0
+unlisted = 1
+fingerprint = "f6c39deda75bc0e7"
+
+[[attest]]
+adr = "ADR-019"
+date = "2026-12-16"
+family = "flag"
+reason = "Spring --key=value arguments, kept as ADR-010 says; --spring.config.* is refused (ADR-012)."
+state = "unknown"
+obligations = 0
+unlisted = 1
+fingerprint = "cf5cbeeb4780bedf"
+
+[[attest]]
+adr = "ADR-020"
+date = "2026-12-16"
+family = "route"
+reason = "28 routes on 18 paths in 7 controllers, all recorded; unknown routes and methods are covered by the f-series cases and rust/raw-check.py."
+state = "unknown"
+obligations = 0
+unlisted = 0
+fingerprint = "7a2489e4c1982465"
+
+[[attest]]
+adr = "ADR-021"
+date = "2026-12-16"
+family = "env"
+reason = "ROCK_HOME is the only variable Rock reads; no Spring environment binding (ADR-013)."
+state = "unknown"
+obligations = 0
+unlisted = 0
+fingerprint = "7a2489e4c1982465"
+
+[[attest]]
+adr = "ADR-022"
+date = "2026-12-16"
+family = "error-path"
+reason = "Every @ExceptionHandler of Rock's controller advice and every Spring and Jetty error page is recorded or checked by rust/raw-check.py."
+state = "partial"
+obligations = 0
+unlisted = 0
+fingerprint = "0cce5e930b60758c"

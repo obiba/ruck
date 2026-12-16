@@ -81,3 +81,39 @@ Status: proposed (2026-12-16), for the user to accept
 Context: Rock's deb and rpm come from its Maven build, its Docker images from `docker-rock` (a JVM image and a native one). The Rust build replaces the server only; R, its packages, the service user and the configuration stay as they are.
 Decision: `packaging/` builds the `rock` deb and rpm with Rock's layout, service unit, maintainer scripts and configuration files, the binary in place of the JVM (`start.sh` execs it; `/etc/default/rock` loses the Java settings), and a Docker image that layers the binary onto the published `obiba/rock` image (keeping its R setup, entrypoint and first-run configuration) and removes the JRE. Version: `rust/app/Cargo.toml` unless `version=` is given. `../rock` and `../docker-rock` are not changed.
 Consequences: Same package name and paths: installing the Rust package upgrades a Java one in place. The image is as large as the JVM one (the JRE is removed in a later layer); a slimmer image needs docker-rock's Dockerfile to drop the JRE itself.
+
+## ADR-017: Attest 1 family: export
+Status: accepted (2026-12-16)
+Context: the ledger cannot prove this family complete (`export`: unknown, 0 listed, 0 not listed)
+Decision: attested by a person, because Rock is a server, not a library: its only public static methods are Application.main and internal helpers (Resources, Roles); its API is HTTP.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-018: Attest 1 family: command
+Status: accepted (2026-12-16)
+Context: the ledger cannot prove this family complete (`command`: unknown, 0 listed, 1 not listed)
+Decision: attested by a person, because One command, the server itself (bin/rock, Application.main); every recorded case runs it.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-019: Attest 1 family: flag
+Status: accepted (2026-12-16)
+Context: the ledger cannot prove this family complete (`flag`: unknown, 0 listed, 1 not listed)
+Decision: attested by a person, because Spring --key=value arguments, kept as ADR-010 says; --spring.config.* is refused (ADR-012).
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-020: Attest 1 family: route
+Status: accepted (2026-12-16)
+Context: the ledger cannot prove this family complete (`route`: unknown, 0 listed, 0 not listed)
+Decision: attested by a person, because 28 routes on 18 paths in 7 controllers, all recorded; unknown routes and methods are covered by the f-series cases and rust/raw-check.py.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-021: Attest 1 family: env
+Status: accepted (2026-12-16)
+Context: the ledger cannot prove this family complete (`env`: unknown, 0 listed, 0 not listed)
+Decision: attested by a person, because ROCK_HOME is the only variable Rock reads; no Spring environment binding (ADR-013).
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-022: Attest 1 family: error-path
+Status: accepted (2026-12-16)
+Context: the ledger cannot prove this family complete (`error-path`: partial, 0 listed, 0 not listed)
+Decision: attested by a person, because Every @ExceptionHandler of Rock's controller advice and every Spring and Jetty error page is recorded or checked by rust/raw-check.py.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed

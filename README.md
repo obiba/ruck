@@ -33,7 +33,7 @@ Debian and RPM packages: `ruck` (see [Build](#build)). Ruck is its own service, 
 | `/etc/ruck` | configuration (`application.yml`, `Rserv.conf`, `Rprofile.R`, `system.info.R`), linked from `/var/lib/ruck/conf` |
 | `/etc/default/ruck` | service environment (`ROCK_HOME`, `RUCK_ARGS`) |
 | `/var/lib/ruck` | home: R library and R working directories |
-| `/var/log/ruck` | the service's `stdout.log` and `stderr.log` |
+| `/var/log/ruck` | the service's `stdout.log` and `stderr.log`, and `Rserve.log` (`/var/lib/ruck/logs` links here) |
 
 `ruck.service` runs as the `ruck` user. The package installs Rserve and a few R packages with R (`r-base-core`). Ruck and Rock both default to port 8085 and Rserve port 7311: to run both on one host, change `server.port` in `/etc/ruck/application.yml` and `port` in `/etc/ruck/Rserv.conf`.
 

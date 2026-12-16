@@ -1272,14 +1272,14 @@ dependencies = [
 
 [[package]]
 name = "rserve"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pwhash",
 ]
 
 [[package]]
 name = "ruck"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axum",
  "futures-util",
@@ -1296,7 +1296,7 @@ dependencies = [
 
 [[package]]
 name = "ruck-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "bcrypt",

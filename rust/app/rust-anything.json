@@ -2,7 +2,19 @@
   "schema": "rust-anything/front-door@1",
   "name": "rock",
   "commands": [],
-  "units": [],
+  "units": [
+    {
+      "name": "rock-core",
+      "crate": "rock-core",
+      "path": "../rock-core",
+      "commands": [],
+      "routes": [
+        "GET /",
+        "GET /_info"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_ROCK_CORE"
+    }
+  ],
   "kind": "http",
   "routes": [
     "GET /",

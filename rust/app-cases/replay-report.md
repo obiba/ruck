@@ -1,9 +1,9 @@
 # App replay
 
-Build: `rust/app/target/release/rock`
+Build: `rust/run-original.sh '{port}'`
 
-Passed: 63/63
+Passed: 90/90
 
-Fallback rate: 100.0% (63/63 cases answered by the original)
+Fallback rate: not reported by this build
 
 Every case matches.

@@ -13,14 +13,14 @@ Decision: Record with `--error-bodies exact` (default); error text matches byte 
 Consequences: Spring's default error pages (404/405 HTML or JSON) must be reproduced as recorded.
 
 ## ADR-003: Configuration compatibility
-Status: accepted (2026-12-16)
+Status: accepted (2026-12-16), env vars narrowed by ADR-013
 Context: Deployments use `$ROCK_HOME/conf/application.yml`, `conf/Rserv.conf`, and Spring-style env vars in Docker.
 Decision: Read `application.yml` and `ROCK_HOME` unchanged; support only the env vars the Docker image and Debian/RPM packages actually set (listed in research/spring-auth-config.md).
 Consequences: No general Spring relaxed binding.
 
 ## ADR-004: Password formats
-Status: accepted (2026-12-16)
-Decision: Accept plain secrets (hashed at startup as Rock does), `{noop}`, `{bcrypt}`, `{pbkdf2}`. Any other `{id}` fails at startup with a clear error.
+Status: superseded by ADR-011 (2026-12-16)
+Decision: Accept plain secrets, `{noop}`, `{bcrypt}`, `{pbkdf2}`. Any other `{id}` fails at startup with a clear error.
 
 ## ADR-005: Own Rserve QAP1 client subset
 Status: accepted (2026-12-16)
@@ -44,3 +44,24 @@ Status: accepted (2026-12-16)
 Context: The installed Rock service owns port 8085 and its Rserve port.
 Decision: Record the source build (`../rock/target/rock-*-dist`) via `rust/run-original.sh`: fresh temp `ROCK_HOME`, Rserve on a free port, HTTP port from the recorder. Destructive package routes (install/remove) are not recorded against the system R library.
 Consequences: The recorded Rock runs with `HOME=/tmp/ruck-rock` (Rock's Rprofile.R uses `$HOME/R/library`), seeded with copies of jsonlite and dsBase only, so cases do not depend on the real user library and package install/remove can be recorded safely (still open in MAP.md).
+
+## ADR-010: application.yml overrides the built-in defaults
+Status: accepted (2026-12-16)
+Context: In the Java jar, the built-in `application.properties` sits at the same classpath location as `$ROCK_HOME/conf/application.yml` and wins, so `server.port`, `security.apparmor.strict` and the multipart limits in the yml are ignored (research/spring-auth-config.md 3.2). The native Docker image honours them.
+Decision: Precedence is `--key=value` arguments > application.yml > built-in defaults.
+Consequences: A yml with a port other than 8085 changes the port, unlike the Java jar. Shipped templates all say 8085.
+
+## ADR-011: Password encodings (supersedes ADR-004)
+Status: accepted (2026-12-16)
+Context: Rock's DelegatingPasswordEncoder defaults to `noop`: plain secrets are compared as text, not hashed. It also accepts `{scrypt}`; an unknown `{id}` only makes that user's logins fail.
+Decision: Accept plain (= `{noop}`), `{noop}`, `{bcrypt}` ($2a/$2b/$2y, 72-byte truncation), `{pbkdf2}` (Spring 5.8+ defaults: SHA-256, 310000 iterations, 16-byte salt, hex) and `{scrypt}`. An unknown `{id}` stops startup with a clear error.
+
+## ADR-012: Fail fast on secrets Java would silently change
+Status: accepted (2026-12-16)
+Context: Spring reads YAML 1.1: plain `0123` becomes `83`, `yes` becomes `true`; Rock's noop check removes every `{noop}` inside a plain secret.
+Decision: Startup fails on a plain scalar YAML 1.1 would retype in a text setting (asking to quote it), on a non-decimal integer setting, on a secret with `{noop}` after its start, on an unquoted `{...}` secret (parsed as a mapping), on duplicate keys, several documents or aliases. User names that differ only in case, or roles starting with `ROLE_`, fail as they do in Java.
+
+## ADR-013: No Spring environment-variable binding
+Status: accepted (2026-12-16)
+Context: No deployment (docker-rock, deb/rpm, Opal's k8s spawner, rock-doc) sets Spring-style variables; Docker writes `ROCK_*` values into application.yml at first run.
+Decision: Read only `ROCK_HOME`, `--key=value` arguments and `${VAR}` / `${VAR:default}` placeholders in application.yml.

@@ -1,0 +1,1 @@
+{"time":"2026-12-16T07:56:42Z","command":"app wire","change":"wire","unit":"rock-core","crate_dir":"rust/rock-core","skipped_gate":true,"routes":["GET /","GET /_info"],"version":"6.1.0","commit":"7e1d430c170fb7a149773c18b274f1a8bdac28e8"}

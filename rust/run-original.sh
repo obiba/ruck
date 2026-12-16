@@ -7,6 +7,7 @@ ROCK_DIST=${ROCK_DIST:-$(dirname "$0")/../../rock/target/rock-2.3-SNAPSHOT-dist/
 ROCK_DIST=$(readlink -f "$ROCK_DIST")
 export ROCK_HOME=$(mktemp -d -t rock-home.XXXXXX)
 cp -r "$ROCK_DIST/conf" "$ROCK_HOME/"
+cp "$(dirname "$0")/test-conf/application.yml" "$ROCK_HOME/conf/"
 RPORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
 sed -i "s/^port .*/port $RPORT/" "$ROCK_HOME/conf/Rserv.conf"
 # Fixed throwaway R home: Rock's Rprofile.R uses $HOME/R/library as its package library, so the

@@ -19,6 +19,33 @@
 {"name": "a19-wrong-method", "method": "PATCH", "path": "/rserver", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 403}}
 {"name": "a20-sessions-empty", "method": "GET", "path": "/r/sessions", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 200}}
 {"name": "a21-sessions-user", "method": "GET", "path": "/r/sessions", "headers": {"Authorization": "Basic dXNlcjpwYXNzd29yZA=="}, "flow": {"expect_status": 200}}
+{"name": "a22-info-badpass", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjp3cm9uZw=="}, "flow": {"expect_status": 401}}
+{"name": "a23-info-unknown-user", "method": "GET", "path": "/", "headers": {"Authorization": "Basic bm9ib2R5Ong="}, "flow": {"expect_status": 401}}
+{"name": "a24-info-user-case", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic QURNSU5JU1RSQVRPUjpwYXNzd29yZA=="}, "flow": {"expect_status": 200}}
+{"name": "a25-info-basic-empty", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic"}, "flow": {"expect_status": 401}}
+{"name": "a26-info-basic-undecodable", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic !!!"}, "flow": {"expect_status": 401}}
+{"name": "a27-info-basic-no-colon", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic YWRtaW4="}, "flow": {"expect_status": 401}}
+{"name": "a28-info-bearer-ignored", "method": "GET", "path": "/_info", "headers": {"Authorization": "Bearer abc"}, "flow": {"expect_status": 200}}
+{"name": "a29-info-empty-password", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjo="}, "flow": {"expect_status": 401}}
+{"name": "a30-info-bcrypt", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic YmNyeXB0OnBhc3N3b3Jk"}, "flow": {"expect_status": 200}}
+{"name": "a31-info-bcrypt-wrong", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic YmNyeXB0OnBhc3N3b3JE"}, "flow": {"expect_status": 401}}
+{"name": "a30-info-pbkdf2", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic cGJrZGYyOnBhc3N3b3Jk"}, "flow": {"expect_status": 200}}
+{"name": "a31-info-pbkdf2-wrong", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic cGJrZGYyOnBhc3N3b3JE"}, "flow": {"expect_status": 401}}
+{"name": "a30-info-scrypt", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic c2NyeXB0OnBhc3N3b3Jk"}, "flow": {"expect_status": 200}}
+{"name": "a31-info-scrypt-wrong", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic c2NyeXB0OnBhc3N3b3JE"}, "flow": {"expect_status": 401}}
+{"name": "a34-basic-tab", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic\tYmFkOmJhZA=="}, "flow": {"expect_status": 401}}
+{"name": "a35-basic-glued", "method": "GET", "path": "/_info", "headers": {"Authorization": "BasicXYWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 200}}
+{"name": "a36-basic-two-spaces", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic  YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 401}}
+{"name": "a37-basic-no-padding", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic dXNlcjpwYXNzd29yZA"}, "flow": {"expect_status": 200}}
+{"name": "a38-basic-non-ascii", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic éé"}, "flow": {"expect_status": 401}}
+{"name": "a39-basic-lowercase-scheme", "method": "GET", "path": "/_info", "headers": {"Authorization": "basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 200}}
+{"name": "a40-accept-text-anonymous", "method": "GET", "path": "/_info", "headers": {"Accept": "text/plain"}, "flow": {"expect_status": 401}}
+{"name": "a41-accept-xml-admin", "method": "GET", "path": "/_info", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA==", "Accept": "application/xml"}, "flow": {"expect_status": 403}}
+{"name": "a42-accept-text-admin", "method": "GET", "path": "/", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA==", "Accept": "text/plain"}, "flow": {"expect_status": 403}}
+{"name": "a43-accept-mixed", "method": "GET", "path": "/_info", "headers": {"Accept": "text/html, application/json;q=0.9"}, "flow": {"expect_status": 200}}
+{"name": "a44-accept-wildcard-app", "method": "GET", "path": "/", "headers": {"Accept": "application/*"}, "flow": {"expect_status": 200}}
+{"name": "a32-rserver-pbkdf2-manager", "method": "GET", "path": "/rserver", "headers": {"Authorization": "Basic cGJrZGYyOnBhc3N3b3Jk"}, "flow": {"expect_status": 200}}
+{"name": "a33-rserver-bcrypt-user", "method": "GET", "path": "/rserver", "headers": {"Authorization": "Basic YmNyeXB0OnBhc3N3b3Jk"}, "flow": {"expect_status": 403}}
 {"name": "b01-create", "method": "POST", "path": "/r/sessions", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 201, "capture": {"sid": "/id"}}}
 {"name": "b02-get", "method": "GET", "path": "/r/session/{{sid}}", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 200, "response_refs": {"/id": "sid"}}}
 {"name": "b03-list", "method": "GET", "path": "/r/sessions", "headers": {"Authorization": "Basic YWRtaW5pc3RyYXRvcjpwYXNzd29yZA=="}, "flow": {"expect_status": 200, "response_refs": {"/0/id": "sid"}}}

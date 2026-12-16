@@ -1,4 +1,4 @@
-recorded_path = "/r/session/65450c19-8ce1-4814-acea-f9181bd1bb35"
+recorded_path = "/r/session/b67d2997-7124-44ad-a839-5b008d81bc49"
 [request]
 method = "GET"
 path = "/r/session/{{usid}}"

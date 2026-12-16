@@ -15,7 +15,7 @@ Consequences: Spring's default error pages (404/405 HTML or JSON) must be reprod
 ## ADR-003: Configuration compatibility
 Status: accepted (2026-12-16), env vars narrowed by ADR-013
 Context: Deployments use `$ROCK_HOME/conf/application.yml`, `conf/Rserv.conf`, and Spring-style env vars in Docker.
-Decision: Read `application.yml` and `ROCK_HOME` unchanged; support only the env vars the Docker image and Debian/RPM packages actually set (listed in research/spring-auth-config.md).
+Decision: Read `application.yml` and `ROCK_HOME` unchanged; support only the env vars the Docker image and Debian/RPM packages actually set (listed in port/research/spring-auth-config.md).
 Consequences: No general Spring relaxed binding.
 
 ## ADR-004: Password formats
@@ -24,7 +24,7 @@ Decision: Accept plain secrets, `{noop}`, `{bcrypt}`, `{pbkdf2}`. Any other `{id
 
 ## ADR-005: Own Rserve QAP1 client subset
 Status: accepted (2026-12-16)
-Context: No mature Rust Rserve client is known (to confirm in research/rserve-qap1.md). Rock uses a small subset: login, eval (`try(...)`), assign string/raw, file create/open/read/write, close; results are R-serialized raw, JSON strings or a string matrix.
+Context: No mature Rust Rserve client is known (to confirm in port/research/rserve-qap1.md). Rock uses a small subset: login, eval (`try(...)`), assign string/raw, file create/open/read/write, close; results are R-serialized raw, JSON strings or a string matrix.
 Decision: Write a crate for that subset only, tested against a real Rserve. Keep Rserve (and AppArmor) as Rock runs them.
 
 ## ADR-006: Full scope
@@ -42,12 +42,12 @@ Decision: Run the Rust build beside the Java Rock with `app shadow` on real traf
 ## ADR-009: Recording setup
 Status: accepted (2026-12-16)
 Context: The installed Rock service owns port 8085 and its Rserve port.
-Decision: Record the source build (`../rock/target/rock-*-dist`) via `rust/run-original.sh`: fresh temp `ROCK_HOME`, Rserve on a free port, HTTP port from the recorder. Destructive package routes (install/remove) are not recorded against the system R library.
+Decision: Record the source build (`../rock/target/rock-*-dist`) via `port/run-original.sh`: fresh temp `ROCK_HOME`, Rserve on a free port, HTTP port from the recorder. Destructive package routes (install/remove) are not recorded against the system R library.
 Consequences: The recorded Rock runs with `HOME=/tmp/ruck-rock` (Rock's Rprofile.R uses `$HOME/R/library`), seeded with copies of jsonlite and dsBase only, so cases do not depend on the real user library and package install/remove can be recorded safely. Wave 5: the test config's `r.repos` is a local repository `/tmp/ruck-rock/repo` with one package, `ruckpkg` (built by `rock-home.sh` and removed from the library at each start), so installs and updates are recorded offline.
 
 ## ADR-010: application.yml overrides the built-in defaults
 Status: accepted (2026-12-16)
-Context: In the Java jar, the built-in `application.properties` sits at the same classpath location as `$ROCK_HOME/conf/application.yml` and wins, so `server.port`, `security.apparmor.strict` and the multipart limits in the yml are ignored (research/spring-auth-config.md 3.2). The native Docker image honours them.
+Context: In the Java jar, the built-in `application.properties` sits at the same classpath location as `$ROCK_HOME/conf/application.yml` and wins, so `server.port`, `security.apparmor.strict` and the multipart limits in the yml are ignored (port/research/spring-auth-config.md 3.2). The native Docker image honours them.
 Decision: Precedence is `--key=value` arguments > application.yml > built-in defaults.
 Consequences: A yml with a port other than 8085 changes the port, unlike the Java jar. Shipped templates all say 8085.
 
@@ -79,7 +79,7 @@ Decision: The Rust port deletes the links themselves, never their targets.
 ## ADR-016: Ruck packages, a separate service; the Docker image from docker-ruck
 Status: accepted (2026-12-16)
 Context: Ruck is its own project: once it works, nothing in its sources may depend on Rock, which will be decommissioned. It is a separate service: it must not reuse an installed Rock's configuration, data or logs.
-Decision: `packaging/` builds the `ruck` deb and rpm (version from `rust/app/Cargo.toml`, 0.1.0): binary `ruck` in `/usr/share/ruck-<version>` (linked from `/usr/share/ruck`), configuration in `/etc/ruck` (linked from `/var/lib/ruck/conf`), defaults in `/etc/default/ruck`, home `/var/lib/ruck`, `ruck.service` run as the `ruck` user, its stdout and stderr appended to `/var/log/ruck/` (no `rock.log`: stderr is enough). Nothing of Rock's installs is migrated or read. The binary still reads `ROCK_HOME` (the attested environment, ADR-021), which `/etc/default/ruck` sets, and `/_info` still says `"type": "rock"` (Opal reads it). The Docker image lives in its own repository, `docker-ruck`, built like `docker-rock` but with no Rock in it: a `rocker/r-ver` base, the same system libraries and R packages, the same entrypoint and first-run configuration (`ROCK_*` variables, `/srv` volume, port 8085), the `ruck` user, and Ruck built from its sources at `RUCK_REF`. Only the verification harness still uses Rock: `run-original.sh` runs the Java original for `app record` and `app replay`; `run-rust.sh` uses `packaging/conf`.
+Decision: `packaging/` builds the `ruck` deb and rpm (version from `crates/ruck/Cargo.toml`, 0.1.0): binary `ruck` in `/usr/share/ruck-<version>` (linked from `/usr/share/ruck`), configuration in `/etc/ruck` (linked from `/var/lib/ruck/conf`), defaults in `/etc/default/ruck`, home `/var/lib/ruck`, `ruck.service` run as the `ruck` user, its stdout and stderr appended to `/var/log/ruck/` (no `rock.log`: stderr is enough). Nothing of Rock's installs is migrated or read. The binary still reads `ROCK_HOME` (the attested environment, ADR-021), which `/etc/default/ruck` sets, and `/_info` still says `"type": "rock"` (Opal reads it). The Docker image lives in its own repository, `docker-ruck`, built like `docker-rock` but with no Rock in it: a `rocker/r-ver` base, the same system libraries and R packages, the same entrypoint and first-run configuration (`ROCK_*` variables, `/srv` volume, port 8085), the `ruck` user, and Ruck built from its sources at `RUCK_REF`. Only the verification harness still uses Rock: `run-original.sh` runs the Java original for `app record` and `app replay`; `run-rust.sh` uses `packaging/conf`.
 Consequences: Ruck and Rock can be installed side by side, but both default to port 8085 and Rserve port 7311: on one host, change `server.port` and Rserv.conf's `port` in `/etc/ruck`. The harness's dependency on `../rock` goes when Rock is decommissioned, with the recorded cases kept as the regression suite.
 
 ## ADR-017: Attest 1 family: export
@@ -103,7 +103,7 @@ Consequences: `app lift` accepts the family as it is listed today; the attestati
 ## ADR-020: Attest 1 family: route
 Status: accepted (2026-12-16)
 Context: the ledger cannot prove this family complete (`route`: unknown, 0 listed, 0 not listed)
-Decision: attested by a person, because 28 routes on 18 paths in 7 controllers, all recorded; unknown routes and methods are covered by the f-series cases and rust/raw-check.py.
+Decision: attested by a person, because 28 routes on 18 paths in 7 controllers, all recorded; unknown routes and methods are covered by the f-series cases and port/raw-check.py.
 Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
 
 ## ADR-021: Attest 1 family: env
@@ -115,11 +115,11 @@ Consequences: `app lift` accepts the family as it is listed today; the attestati
 ## ADR-022: Attest 1 family: error-path
 Status: accepted (2026-12-16)
 Context: the ledger cannot prove this family complete (`error-path`: partial, 0 listed, 0 not listed)
-Decision: attested by a person, because Every @ExceptionHandler of Rock's controller advice and every Spring and Jetty error page is recorded or checked by rust/raw-check.py.
+Decision: attested by a person, because Every @ExceptionHandler of Rock's controller advice and every Spring and Jetty error page is recorded or checked by port/raw-check.py.
 Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
 
 ## ADR-023: A Cargo workspace at the root; the port's records in port/
 Status: accepted (2026-12-16)
 Context: rust-anything put the Rust code in `rust/` next to the original, each crate its own workspace with its own lock file and target directory. Ruck is a Rust project now.
-Decision: A Cargo workspace at the repository root, one `Cargo.lock` and `target/`: `crates/ruck` (the server binary, was `rust/app`), `crates/ruck-core` (was `rust/rock-core`), `crates/rserve`. The port's records (MAP, HANDOFF, GLOSSARY, research, obligations, audit) and the regression suite (recorded cases, inputs, scripts, test config) are in `port/`, which rust-anything takes as the repository root (`port/rust/app-cases`); design decisions in `docs/DECISIONS.md`. Earlier ADRs name the old paths.
+Decision: A Cargo workspace at the repository root, one `Cargo.lock` and `target/`: `crates/ruck` (the server binary, was `rust/app`), `crates/ruck-core` (was `rust/rock-core`), `crates/rserve`. The port's records (MAP, HANDOFF, GLOSSARY, research, obligations, audit) and the regression suite (recorded cases, inputs, scripts, test config) are in `port/`, which rust-anything takes as the repository root (`port/rust/app-cases`); design decisions in `docs/DECISIONS.md`. Earlier ADRs use the new paths.
 Consequences: `cargo build --release` and `cargo test --workspace` at the root. rust-anything's commands that expect `rust/app` (`app wire`, `app lift`) no longer apply; `app replay` and `app record` run on `port`.

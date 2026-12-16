@@ -16,6 +16,14 @@ Rscript -e ".libPaths(.Library.site) ; if (!suppressWarnings(require(labelled, q
 
 chown -R ruck:ruck /var/lib/ruck/R
 chmod -R 750 /var/lib/ruck/R
+mkdir -p /var/log/ruck
+if [ ! -L /var/lib/ruck/logs ] ; then
+  if [ -d /var/lib/ruck/logs ] ; then
+    mv /var/lib/ruck/logs/* /var/log/ruck/ 2>/dev/null || true
+    rm -rf /var/lib/ruck/logs
+  fi
+  ln -s /var/log/ruck /var/lib/ruck/logs
+fi
 if [ ! -e /var/lib/ruck/conf ] ; then
   ln -s /etc/ruck /var/lib/ruck/conf
 fi

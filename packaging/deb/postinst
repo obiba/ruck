@@ -5,7 +5,7 @@
 # /etc/ruck: configuration (/var/lib/ruck/conf links to it)
 # /usr/share/ruck: executable (links to /usr/share/ruck-<version>)
 # /var/lib/ruck: home, R library and working directories
-# /var/log/ruck: stdout and stderr of the service
+# /var/log/ruck: stdout and stderr of the service, Rserve.log (/var/lib/ruck/logs links to it)
 
 set -e
 
@@ -22,6 +22,13 @@ case "$1" in
         ln -s /etc/ruck /var/lib/ruck/conf
       fi
       mkdir -p /var/lib/ruck/R/library /var/log/ruck
+      if [ ! -L /var/lib/ruck/logs ] ; then
+        if [ -d /var/lib/ruck/logs ] ; then
+          mv /var/lib/ruck/logs/* /var/log/ruck/ 2>/dev/null || true
+          rm -rf /var/lib/ruck/logs
+        fi
+        ln -s /var/log/ruck /var/lib/ruck/logs
+      fi
 
       # Rserve package
       Rscript -e ".libPaths(.Library.site) ; if (!suppressWarnings(require(Rserve, quietly = TRUE))) { install.packages('Rserve', repos = 'https://www.rforge.net/') }"

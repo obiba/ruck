@@ -1,0 +1,11 @@
+[package]
+name = "rserve"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The subset of the Rserve QAP1 client Rock uses (research/rserve-qap1.md), behaving as REngine/Rserve 0.6-8.1"
+
+[dependencies]
+pwhash = "1.0.0"
+
+[workspace]

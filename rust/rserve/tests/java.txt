@@ -1,0 +1,47 @@
+needLogin false
+1+1 => OK DBL[4000000000000000]
+1:3 => OK INT[1,2,3]
+c(1L, NA, -2147483647L) => OK INT[1,NA,-2147483647]
+c(1.5, NA, -2, NaN, Inf, -0) => OK DBL[3ff8000000000000,7ff00000000007a2,c000000000000000,7ff8000000000000,7ff0000000000000,8000000000000000]
+"é ü 😀" => OK STR["\u00e9 \u00fc \ud83d\ude00"]
+c("a", NA, "", "abc", "abcd") => OK STR["a",NA,"","abc","abcd"]
+character(0) => OK STR[]
+c(TRUE, NA, FALSE) => OK LGL[T,NA,F]
+logical(0) => OK LGL[]
+NULL => OK NULL
+as.raw(c(0, 1, 255)) => OK RAW[3:0001ff]
+raw(0) => OK RAW[0:]
+as.raw(1:5) => OK RAW[5:0102030405]
+list(a = 1L, b = "x", c = NULL) => OK VEC(a=INT[1],b=STR["x"],c=NULL){names=STR["a","b","c"]}
+list(1, list(z = TRUE)) => OK VEC(DBL[3ff0000000000000],VEC(z=LGL[T]){names=STR["z"]})
+matrix(c("a", "b", NA, "d"), 2, dimnames = list(c("r1", "r2"), NULL)) => OK STR["a","b",NA,"d"]{dim=INT[2,2],dimnames=VEC(STR["r1","r2"],NULL)}
+matrix(c("a", "b", "c", "d"), 2, dimnames = list(NULL, c("x", "y"))) => OK STR["a","b","c","d"]{dim=INT[2,2],dimnames=VEC(NULL,STR["x","y"])}
+factor(c("u", "v", "u")) => OK INT[1,2,1]{levels=STR["u","v"],class=STR["factor"]}
+data.frame(n = 1:2, s = c("p", "q"), stringsAsFactors = FALSE) => OK VEC(n=INT[1,2],s=STR["p","q"]){names=STR["n","s"],class=STR["data.frame"],row.names=INT[NA,-2]}
+structure(1:2, class = c("foo", "try-error")) => OK INT[1,2]{class=STR["foo","try-error"]} try-error
+try(stop("boom"), silent = TRUE) => OK STR["Error in try(stop(\"boom\"), silent = TRUE) : boom\u000a"]{class=STR["try-error"],condition=VEC(message=STR["boom"],call=LIST(SYM["doTryCatch"],LIST(SYM["return"],SYM["expr"]),SYM["name"],SYM["parentenv"],SYM["handler"])){names=STR["message","call"],class=STR["simpleError","error","condition"]}} try-error
+try(serialize({stop("in serialize")}, NULL), silent = TRUE) => OK STR["Error in serialize({ : in serialize\u000a"]{class=STR["try-error"],condition=VEC(message=STR["in serialize"],call=LIST(SYM["serialize"],LIST(SYM["{"],LIST(SYM["stop"],STR["in serialize"])),NULL)){names=STR["message","call"],class=STR["simpleError","error","condition"]}} try-error
+serialize(1:3, NULL) => OK RAW[133:d7fa519fdd497e86]
+serialize({c(a = 1)}, NULL) => OK RAW[81:759bce59cfd3439c]
+stop("raw error") => ERR eval failed, request status: error code: 127
+1 + => ERR eval failed, request status: R parser: input incomplete
+) => ERR eval failed, request status: R parser: syntax error
+x <- 5; x * 2 => OK DBL[4024000000000000]
+rawToChar(as.raw(c(255, 65))) => OK STR["\ufffdA"]
+paste(rep("é", 10000), collapse = "") => OK STR[len=10000,"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"]
+as.raw(rep(7, 20000000)) => OK RAW[20000000:3fb98883be8f8fe5]
+quote(a + b) => OK LIST(SYM["+"],SYM["a"],SYM["b"])
+function(x) x => OK null
+new.env() => OK OTHER
+Sys.setenv(RPROBE = "1"); Sys.getenv("RPROBE") => OK STR["1"]
+packageDescription("notapkg") => OK LGL[NA]
+list(cores = 4L, freeMemory = -1) => OK VEC(cores=INT[4],freeMemory=DBL[bff0000000000000]){names=STR["cores","freeMemory"]}
+assign string => OK STR["\u00e9 'quoted' \"x\""]
+assign raw => OK RAW[5:000102ff05]
+assign big raw => OK INT[20000001,0,7,0]
+setEncoding bad => ERR setStringEncoding failed, request status: invalid parameter
+assign bad symbol => OK STR["v"]
+write file => OK DBL[41086a0000000000,4177d65860000000]
+read file => RAW[200000:a251812bf234868b]
+read empty => -1
+open missing => IOException Request return code: 70

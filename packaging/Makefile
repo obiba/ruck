@@ -1,13 +1,11 @@
 #
-# Rock (Rust build) packages: make deb | rpm | docker
+# Rock (Rust build) packages: make deb | rpm
 # The Debian and RPM packages install what Rock's Java packages install (same name, paths,
 # service, /etc/rock and /etc/default/rock), with the Rust binary in place of the JVM.
 #
 
 version ?= $(shell sed -n 's/^version = "\(.*\)"/\1/p' ../rust/app/Cargo.toml | head -1)
 arch ?= $(shell dpkg --print-architecture 2>/dev/null || echo amd64)
-image ?= obiba/rock:rust
-rock_image ?= obiba/rock:latest
 target = $(CURDIR)/target
 stage = $(target)/stage
 binary = ../rust/app/target/release/rock
@@ -46,10 +44,7 @@ rpm: stage
 	  rpm/rock.spec.in > $(target)/rpm/rock.spec
 	rpmbuild -bb --define "_topdir $(target)/rpm" --define "_rpmdir $(target)" $(target)/rpm/rock.spec
 
-docker:
-	docker build --build-arg ROCK_IMAGE=$(rock_image) -f docker/Dockerfile -t $(image) ..
-
 clean:
 	rm -rf $(target)
 
-.PHONY: all stage deb rpm docker clean
+.PHONY: all stage deb rpm clean

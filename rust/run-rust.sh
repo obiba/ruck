@@ -3,6 +3,7 @@
 # rock-home.sh). Used by `rust-anything app replay --build`.
 set -e
 PORT=${1:?port}
+CONF_SRC=$(dirname "$0")/../packaging/conf
 . "$(dirname "$0")/rock-home.sh"
 export PORT
 exec "$(dirname "$0")/app/target/release/rock" --server.port="$PORT"

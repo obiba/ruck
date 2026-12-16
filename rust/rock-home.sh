@@ -1,11 +1,14 @@
-# Sourced by run-original.sh and run-rust.sh: a fresh ROCK_HOME from the Rock distribution's
-# conf/ plus rust/test-conf, Rserve on a free port (never an installed Rock's), and a throwaway
+# Sourced by run-original.sh and run-rust.sh: a fresh ROCK_HOME from CONF_SRC (ruck's
+# packaging/conf for the Rust build, the Rock distribution's conf/ for the original) plus rust/test-conf, Rserve on a free port (never an installed Rock's), and a throwaway
 # R home: Rock's Rprofile.R uses $HOME/R/library as its package library, so the cases must not
 # see (or change) the real user library. It holds only what the cases need.
-ROCK_DIST=${ROCK_DIST:-$(dirname "$0")/../../rock/target/rock-2.3-SNAPSHOT-dist/rock-2.3-SNAPSHOT}
-ROCK_DIST=$(readlink -f "$ROCK_DIST")
+if [ -z "$CONF_SRC" ]; then
+  ROCK_DIST=${ROCK_DIST:-$(dirname "$0")/../../rock/target/rock-2.3-SNAPSHOT-dist/rock-2.3-SNAPSHOT}
+  ROCK_DIST=$(readlink -f "$ROCK_DIST")
+  CONF_SRC=$ROCK_DIST/conf
+fi
 export ROCK_HOME=$(mktemp -d -t rock-home.XXXXXX)
-cp -r "$ROCK_DIST/conf" "$ROCK_HOME/"
+cp -r "$CONF_SRC" "$ROCK_HOME/conf"
 cp "${RUCK_TEST_CONF:-$(dirname "$0")/test-conf/application.yml}" "$ROCK_HOME/conf/application.yml"
 RPORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
 sed -i "s/^port .*/port $RPORT/" "$ROCK_HOME/conf/Rserv.conf"

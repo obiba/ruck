@@ -76,11 +76,11 @@ Status: accepted (2026-12-16, the user chose the safe behaviour)
 Context: On stop, Rock deletes the R working directory's contents with a `java.io.File` walk that follows symbolic links to directories, deleting the files they point to outside `work/R`.
 Decision: The Rust port deletes the links themselves, never their targets.
 
-## ADR-016: Packages built from this repository
+## ADR-016: Packages built from this repository, the Docker image from docker-ruck
 Status: proposed (2026-12-16), for the user to accept
-Context: Rock's deb and rpm come from its Maven build, its Docker images from `docker-rock` (a JVM image and a native one). The Rust build replaces the server only; R, its packages, the service user and the configuration stay as they are.
-Decision: `packaging/` builds the `rock` deb and rpm with Rock's layout, service unit, maintainer scripts and configuration files, the binary in place of the JVM (`start.sh` execs it; `/etc/default/rock` loses the Java settings), and a Docker image that layers the binary onto the published `obiba/rock` image (keeping its R setup, entrypoint and first-run configuration) and removes the JRE. Version: `rust/app/Cargo.toml` unless `version=` is given. `../rock` and `../docker-rock` are not changed.
-Consequences: Same package name and paths: installing the Rust package upgrades a Java one in place. The image is as large as the JVM one (the JRE is removed in a later layer); a slimmer image needs docker-rock's Dockerfile to drop the JRE itself.
+Context: Ruck is its own project: once it works, nothing in its sources may depend on Rock, which will be decommissioned. Rock's deb and rpm come from its Maven build, its Docker images from `docker-rock`.
+Decision: `packaging/` builds the deb and rpm with Rock's layout, service unit, maintainer scripts and configuration files (copied into ruck, not read from `../rock`), the binary in place of the JVM. The Docker image lives in its own repository, `docker-ruck`, built like `docker-rock` but with no Rock in it: a `rocker/r-ver` base, the same system libraries and R packages, the same entrypoint and first-run configuration (same `ROCK_*` variables, `/srv` volume, `rock` user and port, so it replaces `obiba/rock` in place), and Ruck built from its sources at `RUCK_REF` (a git branch, tag or commit; release binaries can replace this once ruck publishes them). Only the verification harness still uses Rock: `run-original.sh` runs the Java original for `app record` and `app replay`; `run-rust.sh` uses `packaging/conf`.
+Consequences: Same package name and paths as Rock (to be decided): installing the deb or rpm upgrades a Java Rock in place. The harness's dependency on `../rock` goes when Rock is decommissioned, with the recorded cases kept as the regression suite (`app replay --build`).
 
 ## ADR-017: Attest 1 family: export
 Status: accepted (2026-12-16)
